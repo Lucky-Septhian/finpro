@@ -1921,6 +1921,10 @@ tbody tr:hover {
   gap: 12px;
 }
 
+.checkout-customer-fields {
+  margin-bottom: 0;
+}
+
 .checkout-label-row {
   display: flex;
   align-items: center;
@@ -1940,8 +1944,76 @@ tbody tr:hover {
 }
 
 #checkoutAddress {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
   min-height: 74px;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fbfcfd;
+  color: var(--text);
+  font: inherit;
+  outline: none;
   resize: vertical;
+}
+
+#checkoutAddress:focus {
+  border-color: rgba(22, 160, 133, 0.8);
+  box-shadow: 0 0 0 4px rgba(22, 160, 133, 0.12);
+}
+
+.address-autocomplete {
+  position: relative;
+}
+
+.address-suggestions {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(20, 42, 48, 0.14);
+}
+
+.address-suggestions[hidden] {
+  display: none;
+}
+
+.address-suggestions button {
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.address-suggestions button:hover,
+.address-suggestions button[aria-selected="true"] {
+  background: #edf5f3;
+}
+
+.address-autocomplete-help,
+.address-autocomplete-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.address-autocomplete-help a {
+  color: var(--secondary);
 }
 
 .checkout-card {
@@ -2268,6 +2340,10 @@ select:focus {
   .stats-grid,
   .form-grid {
     grid-template-columns: repeat(2, minmax(140px, 1fr));
+  }
+
+  .checkout-customer-fields {
+    grid-template-columns: 1fr;
   }
 
   .topbar,

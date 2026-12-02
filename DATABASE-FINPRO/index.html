@@ -343,17 +343,6 @@
                 </div>
               </div>
 
-              <div class="customer-form-grid">
-                <label>
-                  <span>Nama Customer</span>
-                  <input id="customerPortalName" type="text" maxlength="100" autocomplete="name" placeholder="Budi" required />
-                </label>
-                <label>
-                  <span>No. HP</span>
-                  <input id="customerPortalPhone" type="tel" inputmode="numeric" pattern="[0-9]{7,15}" minlength="7" maxlength="15" autocomplete="tel" placeholder="08123456789" required />
-                </label>
-              </div>
-
               <div id="customerCartItems" class="cart-list"></div>
 
               <div class="cart-summary">
@@ -414,10 +403,35 @@
             <div class="checkout-content">
               <div class="checkout-section">
                 <div class="checkout-label-row">
-                  <span class="checkout-icon">◉</span>
-                  <strong>Delivery Address</strong>
+                  <span class="checkout-icon">♙</span>
+                  <strong>Data penerima</strong>
                 </div>
-                <textarea id="checkoutAddress" rows="4" maxlength="500" placeholder="Masukkan alamat pengiriman lengkap" required></textarea>
+                <div class="customer-form-grid checkout-customer-fields">
+                  <label>
+                    <span>Nama Customer</span>
+                    <input id="customerPortalName" type="text" maxlength="100" autocomplete="name" placeholder="Nama penerima" required />
+                  </label>
+                  <label>
+                    <span>No. HP</span>
+                    <input id="customerPortalPhone" type="tel" inputmode="numeric" pattern="[0-9]{7,15}" minlength="7" maxlength="15" autocomplete="tel" placeholder="08123456789" required />
+                  </label>
+                </div>
+              </div>
+
+              <div class="checkout-section">
+                <div class="checkout-label-row">
+                  <span class="checkout-icon">◉</span>
+                  <strong id="checkoutAddressLabel">Alamat pengiriman</strong>
+                </div>
+                <div class="address-autocomplete">
+                  <textarea id="checkoutAddress" rows="4" maxlength="500" aria-labelledby="checkoutAddressLabel" aria-autocomplete="list" aria-controls="checkoutAddressSuggestions" aria-expanded="false" aria-describedby="addressAutocompleteHelp addressAutocompleteStatus" placeholder="Ketik alamat untuk mencari saran, atau isi manual" required></textarea>
+                  <ul id="checkoutAddressSuggestions" class="address-suggestions" role="listbox" aria-label="Saran alamat" hidden></ul>
+                </div>
+                <p id="addressAutocompleteHelp" class="address-autocomplete-help">
+                  Saran menggunakan Photon dan data OpenStreetMap. Teks pencarian dikirim ke layanan publik; alamat juga bisa diketik manual.
+                  <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+                </p>
+                <p id="addressAutocompleteStatus" class="address-autocomplete-status" aria-live="polite"></p>
                 <p id="checkoutMessage" class="payment-message" aria-live="polite"></p>
               </div>
 

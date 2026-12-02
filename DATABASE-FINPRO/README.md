@@ -29,4 +29,4 @@ Customer checkout creates an unpaid order and reduces stock in one database tran
 
 Authentication currently uses one admin credential and one shared customer credential from environment variables; it does not create individual customer accounts.
 
-Address autocomplete is not configured. Choose and configure a Maps provider before sending customer addresses to a third party.
+Checkout address suggestions use the public Photon API with OpenStreetMap data and require no API key. Partial address searches are sent to Photon; customers can always enter an address manually. The checkout UI links to OpenStreetMap contributor attribution.

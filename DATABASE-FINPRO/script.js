@@ -100,6 +100,8 @@ const checkoutMessage = document.getElementById("checkoutMessage");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
 const checkoutModal = document.getElementById("checkoutModal");
 const checkoutAddress = document.getElementById("checkoutAddress");
+const checkoutAddressSuggestions = document.getElementById("checkoutAddressSuggestions");
+const addressAutocompleteStatus = document.getElementById("addressAutocompleteStatus");
 const checkoutOrderPreview = document.getElementById("checkoutOrderPreview");
 const checkoutItemCount = document.getElementById("checkoutItemCount");
 const checkoutSubtotal = document.getElementById("checkoutSubtotal");
@@ -108,6 +110,9 @@ const checkoutTotalPayment = document.getElementById("checkoutTotalPayment");
 const closeCheckoutBtn = document.getElementById("closeCheckoutBtn");
 const cancelCheckoutBtn = document.getElementById("cancelCheckoutBtn");
 const confirmCheckoutBtn = document.getElementById("confirmCheckoutBtn");
+let addressLookupTimer = null;
+let addressLookupController = null;
+let activeAddressSuggestionIndex = -1;
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
 const loginForm = document.getElementById("loginForm");
@@ -1096,6 +1101,131 @@ function updateCheckoutSummary() {
   renderCheckoutOrderPreview();
 }
 
+function hideAddressSuggestions() {
+  if (addressLookupTimer !== null) {
+    clearTimeout(addressLookupTimer);
+    addressLookupTimer = null;
+  }
+  if (addressLookupController) {
+    addressLookupController.abort();
+    addressLookupController = null;
+  }
+  checkoutAddressSuggestions.replaceChildren();
+  checkoutAddressSuggestions.hidden = true;
+  checkoutAddress.setAttribute("aria-expanded", "false");
+  checkoutAddress.removeAttribute("aria-activedescendant");
+  activeAddressSuggestionIndex = -1;
+}
+
+function formatPhotonAddress(properties) {
+  const streetName = properties.street || properties.name;
+  const street = [properties.housenumber, streetName].filter(Boolean).join(" ");
+  const parts = [
+    properties.name && properties.name !== streetName ? properties.name : "",
+    street,
+    properties.district || properties.suburb,
+    properties.city || properties.town || properties.village || properties.locality,
+    properties.state,
+    properties.postcode,
+    properties.country,
+  ].filter((part) => typeof part === "string" && part.trim());
+  const seen = new Set();
+  return parts
+    .map((part) => part.trim())
+    .filter((part) => {
+      const normalized = part.toLowerCase();
+      if (!part || seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    })
+    .join(", ");
+}
+
+function selectAddressSuggestion(address) {
+  checkoutAddress.value = address;
+  hideAddressSuggestions();
+  addressAutocompleteStatus.textContent = "Saran dipilih. Periksa kembali alamat sebelum melanjutkan.";
+  checkoutAddress.focus();
+}
+
+function setActiveAddressSuggestion(index) {
+  const options = Array.from(checkoutAddressSuggestions.querySelectorAll("[data-address-suggestion]"));
+  if (!options.length) return;
+
+  activeAddressSuggestionIndex = (index + options.length) % options.length;
+  options.forEach((option, optionIndex) => {
+    const active = optionIndex === activeAddressSuggestionIndex;
+    option.setAttribute("aria-selected", String(active));
+    if (active) {
+      checkoutAddress.setAttribute("aria-activedescendant", option.id);
+      option.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function renderAddressSuggestions(addresses) {
+  checkoutAddressSuggestions.replaceChildren();
+  addresses.forEach((address, index) => {
+    const option = document.createElement("li");
+    option.role = "presentation";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = `checkoutAddressSuggestion-${index}`;
+    button.dataset.addressSuggestion = address;
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", "false");
+    button.textContent = address;
+    option.append(button);
+    checkoutAddressSuggestions.append(option);
+  });
+  checkoutAddressSuggestions.hidden = addresses.length === 0;
+  checkoutAddress.setAttribute("aria-expanded", String(addresses.length > 0));
+}
+
+async function loadAddressSuggestions(query) {
+  const controller = new AbortController();
+  addressLookupController = controller;
+  const url = new URL("https://photon.komoot.io/api/");
+  url.searchParams.set("q", query);
+  url.searchParams.set("limit", "5");
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Photon request failed with status ${response.status}.`);
+    const result = await response.json();
+    if (controller.signal.aborted || checkoutAddress.value.trim() !== query) return;
+
+    const addresses = (Array.isArray(result.features) ? result.features : [])
+      .map((feature) => formatPhotonAddress(feature.properties || {}))
+      .filter(Boolean);
+    renderAddressSuggestions(addresses);
+    addressAutocompleteStatus.textContent = addresses.length
+      ? "Pilih saran alamat, atau lanjutkan mengetik."
+      : "Saran tidak ditemukan. Kamu tetap bisa mengetik alamat secara manual.";
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.error("Address autocomplete failed:", error);
+    addressAutocompleteStatus.textContent = "Saran alamat tidak tersedia. Kamu tetap bisa mengetik alamat secara manual.";
+  } finally {
+    if (addressLookupController === controller) addressLookupController = null;
+  }
+}
+
+function scheduleAddressSuggestions() {
+  hideAddressSuggestions();
+  const query = checkoutAddress.value.trim();
+  if (query.length < 3) {
+    addressAutocompleteStatus.textContent = "";
+    return;
+  }
+
+  addressAutocompleteStatus.textContent = "Mencari saran alamat...";
+  addressLookupTimer = setTimeout(() => {
+    addressLookupTimer = null;
+    void loadAddressSuggestions(query);
+  }, 400);
+}
+
 function openCheckoutModal() {
   if (!customerCart.length) {
     alert("Keranjang masih kosong.");
@@ -1103,7 +1233,9 @@ function openCheckoutModal() {
   }
 
   closeReceiptModal();
+  hideAddressSuggestions();
   checkoutAddress.value = "";
+  addressAutocompleteStatus.textContent = "";
   if (checkoutMessage) checkoutMessage.textContent = "";
   renderCheckoutOrderPreview();
   updateCheckoutSummary();
@@ -1112,6 +1244,7 @@ function openCheckoutModal() {
 }
 
 function closeCheckoutModal() {
+  hideAddressSuggestions();
   checkoutModal.classList.add("hidden");
   checkoutModal.setAttribute("aria-hidden", "true");
 }
@@ -1132,16 +1265,19 @@ async function finalizeCustomerCheckout() {
   const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Cash";
   const deliveryAddress = checkoutAddress.value.trim();
 
+  if (!deliveryAddress || deliveryAddress.length > 500) {
+    if (checkoutMessage) checkoutMessage.textContent = "Alamat pengiriman wajib diisi (maksimal 500 karakter).";
+    checkoutAddress.focus();
+    return;
+  }
   if (!customerNameValue || customerNameValue.length > 100) {
     if (checkoutMessage) checkoutMessage.textContent = "Nama customer wajib diisi (maksimal 100 karakter).";
+    customerPortalName.focus();
     return;
   }
   if (!/^\d{7,15}$/.test(customerPhoneValue)) {
     if (checkoutMessage) checkoutMessage.textContent = "Nomor HP harus berisi 7–15 angka.";
-    return;
-  }
-  if (!deliveryAddress || deliveryAddress.length > 500) {
-    if (checkoutMessage) checkoutMessage.textContent = "Alamat pengiriman wajib diisi (maksimal 500 karakter).";
+    customerPortalPhone.focus();
     return;
   }
   if (!customerCart.length) {
@@ -2179,7 +2315,33 @@ document.getElementById("refreshAdminPaymentsBtn").addEventListener("click", () 
 });
 closeCheckoutBtn.addEventListener("click", closeCheckoutModal);
 cancelCheckoutBtn.addEventListener("click", closeCheckoutModal);
+checkoutAddress.addEventListener("input", scheduleAddressSuggestions);
+checkoutAddress.addEventListener("keydown", (event) => {
+  if (checkoutAddressSuggestions.hidden) return;
+  const options = checkoutAddressSuggestions.querySelectorAll("[data-address-suggestion]");
+  if (event.key === "ArrowDown") {
+    event.preventDefault();
+    setActiveAddressSuggestion(activeAddressSuggestionIndex + 1);
+  } else if (event.key === "ArrowUp") {
+    event.preventDefault();
+    setActiveAddressSuggestion(activeAddressSuggestionIndex < 0 ? options.length - 1 : activeAddressSuggestionIndex - 1);
+  } else if (event.key === "Enter" && activeAddressSuggestionIndex >= 0) {
+    event.preventDefault();
+    selectAddressSuggestion(options[activeAddressSuggestionIndex].dataset.addressSuggestion);
+  } else if (event.key === "Escape") {
+    hideAddressSuggestions();
+    addressAutocompleteStatus.textContent = "";
+  }
+});
+checkoutAddressSuggestions.addEventListener("click", (event) => {
+  const option = event.target.closest("[data-address-suggestion]");
+  if (option) selectAddressSuggestion(option.dataset.addressSuggestion);
+});
 checkoutModal.addEventListener("click", (event) => {
+  if (!event.target.closest(".address-autocomplete")) {
+    hideAddressSuggestions();
+    addressAutocompleteStatus.textContent = "";
+  }
   if (event.target.dataset.closeCheckout === "true") {
     closeCheckoutModal();
   }
