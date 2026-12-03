@@ -79,6 +79,7 @@ const restockMedicineSelect = document.getElementById("restockMedicineId");
 const restockQuantity = document.getElementById("restockQuantity");
 const restockExpiryDate = document.getElementById("restockExpiryDate");
 const searchInput = document.getElementById("searchInput");
+const inventorySortSelect = document.getElementById("inventorySortSelect");
 const saleForm = document.getElementById("saleForm");
 const saleMedicineSelect = document.getElementById("saleMedicineSelect");
 const saleQuantity = document.getElementById("saleQuantity");
@@ -344,9 +345,20 @@ function formatDate(dateString) {
 
 function getFilteredMedicines() {
   const query = searchInput.value.trim().toLowerCase();
-  if (!query) return medicines;
+  const filtered = query
+    ? medicines.filter((item) => [item.name, item.category].some((value) => value.toLowerCase().includes(query)))
+    : medicines;
 
-  return medicines.filter((item) => [item.name, item.category].some((value) => value.toLowerCase().includes(query)));
+  const sortBy = inventorySortSelect.value;
+  const comparators = {
+    "stock-asc": (a, b) => Number(a.stock) - Number(b.stock),
+    "price-asc": (a, b) => Number(a.price) - Number(b.price),
+    "expiry-asc": (a, b) => String(a.expiry || "").localeCompare(String(b.expiry || "")),
+  };
+  const compare = comparators[sortBy];
+  return compare
+    ? [...filtered].sort((a, b) => compare(a, b) || a.name.localeCompare(b.name))
+    : filtered;
 }
 
 function recalcStatus(stock) {
@@ -388,7 +400,6 @@ function renderSummary() {
   document.getElementById("lowStockCount").textContent = lowStock;
   document.getElementById("revenueValue").textContent = formatCurrency(revenue);
   document.getElementById("transactionCount").textContent = String(transactions.length);
-  document.getElementById("prescriptionCount").textContent = String(Math.max(12, lowStock + 12));
 }
 
 function renderLowStock() {
@@ -413,9 +424,7 @@ function renderLowStock() {
 }
 
 function renderInventoryTable() {
-  const filtered = getFilteredMedicines();
-
-  const rows = filtered
+  const rowsForMedicines = (items) => items
     .map(
       (item) => `
         <tr>
@@ -429,7 +438,6 @@ function renderInventoryTable() {
           <td>
             <div class="row-actions">
               <button class="action-btn edit-btn" data-action="edit" data-id="${item.id}">Edit</button>
-              <button class="action-btn sell-btn" data-action="sell" data-id="${item.id}">Jual</button>
               <button class="action-btn delete-btn" data-action="delete" data-id="${item.id}">Hapus</button>
             </div>
           </td>
@@ -438,8 +446,9 @@ function renderInventoryTable() {
     )
     .join("");
 
-  medicineTableBody.innerHTML = rows || `<tr><td colspan="8" class="empty-state">Tidak ada obat yang cocok dengan pencarian.</td></tr>`;
-  inventoryTableBody.innerHTML = rows || `<tr><td colspan="8" class="empty-state">Tidak ada obat yang cocok dengan pencarian.</td></tr>`;
+  const emptyRow = '<tr><td colspan="8" class="empty-state">Tidak ada obat yang cocok dengan pencarian.</td></tr>';
+  medicineTableBody.innerHTML = rowsForMedicines(medicines) || emptyRow;
+  inventoryTableBody.innerHTML = rowsForMedicines(getFilteredMedicines()) || emptyRow;
 }
 
 function renderInventoryLogs() {
@@ -2481,19 +2490,6 @@ async function handleTableClick(event) {
     return;
   }
 
-  if (actionEl.dataset.action === "sell") {
-    if (Number(medicine.stock) <= 0) {
-      alert("Stok obat sudah habis.");
-      return;
-    }
-
-    addAdminCartItem(medicine.id, 1);
-    if (adminCart.some((item) => item.id === medicine.id)) {
-      showView("inventory-sale");
-    }
-    return;
-  }
-
   if (actionEl.dataset.action === "delete") {
     const confirmed = window.confirm(`Hapus ${medicine.name} dari inventaris?`);
     if (!confirmed) return;
@@ -2651,6 +2647,7 @@ formFields.expiry.addEventListener("input", (event) => setExpiryWarningMessage(e
 medicineTableBody.addEventListener("click", handleTableClick);
 inventoryTableBody.addEventListener("click", handleTableClick);
 searchInput.addEventListener("input", renderInventoryTable);
+inventorySortSelect.addEventListener("change", renderInventoryTable);
 customerHeaderSearch.addEventListener("input", () => {
   customerSearch.value = customerHeaderSearch.value;
   renderCustomerProducts();

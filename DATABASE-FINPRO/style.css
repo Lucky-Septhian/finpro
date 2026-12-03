@@ -395,32 +395,6 @@ body[data-role="admin"] .settings-item[data-setting-action="profile"] {
   border-color: rgba(255, 255, 255, 0.08);
 }
 
-.sidebar-card {
-  margin-top: 22px;
-  border-radius: 18px;
-  padding: 18px 16px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  flex-shrink: 0;
-}
-
-.sidebar-card h3 {
-  margin: 0 0 8px;
-  font-size: 1.2rem;
-}
-
-.sidebar-card strong {
-  display: block;
-  font-size: 2rem;
-  margin-bottom: 4px;
-}
-
-.sidebar-card span,
-.card-label {
-  color: #dfeef0;
-  font-size: 0.78rem;
-}
-
 .sidebar-settings {
   margin-top: auto;
   position: relative;
@@ -646,7 +620,6 @@ h1 {
 
 body[data-role="customer"] .nav,
 body[data-role="customer"] .customer-nav,
-body[data-role="customer"] .sidebar-card,
 body[data-role="customer"] #addMedicineBtn,
 body[data-role="customer"] .admin-search-wrap {
   display: none;
@@ -1151,7 +1124,40 @@ body[data-role="customer"] .main-content {
   flex-wrap: wrap;
 }
 
+.inventory-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
 
+.inventory-search-wrap {
+  width: min(320px, 100%);
+  min-width: 0;
+  margin-bottom: 0;
+  flex: 0 1 320px;
+}
+
+.inventory-sort {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.inventory-sort select {
+  min-height: 46px;
+  min-width: 240px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  box-shadow: var(--shadow);
+}
 
 .receipt-grid {
   display: grid;
@@ -1452,10 +1458,7 @@ tbody tr:hover {
   color: var(--red);
 }
 
-.sell-btn {
-  background: #eafaf3;
-  color: var(--green);
-}
+
 
 .alert-list {
   display: flex;
@@ -2764,6 +2767,29 @@ select:focus {
 }
 
 @media (max-width: 760px) {
+  .inventory-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inventory-search-wrap,
+  .inventory-sort {
+    width: 100%;
+  }
+
+  .inventory-search-wrap {
+    flex: 0 1 auto;
+  }
+
+  .inventory-sort {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .inventory-sort select {
+    min-width: 0;
+  }
+
   .customer-product-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     min-height: 0;

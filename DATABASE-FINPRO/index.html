@@ -99,13 +99,6 @@
           </button>
         </nav>
 
-        <div class="sidebar-card">
-          <p class="card-label">Today</p>
-          <h3>Prescriptions</h3>
-          <strong id="prescriptionCount">24</strong>
-          <span>Need review</span>
-        </div>
-
         <div class="sidebar-settings">
           <button id="settingsToggleBtn" class="settings-btn" type="button" aria-expanded="false" aria-controls="settingsMenu">
             <span>Settings</span>
@@ -132,10 +125,6 @@
             </div>
           </div>
           <div class="header-actions">
-            <div class="search-wrap admin-search-wrap">
-              <span>⌕</span>
-              <input id="searchInput" type="search" placeholder="Cari obat atau kategori" />
-            </div>
             <div class="search-wrap customer-header-search">
               <span>⌕</span>
               <input id="customerHeaderSearch" type="search" placeholder="Cari obat untuk dibeli" />
@@ -265,6 +254,22 @@
                 <button id="addMedicineBtn" class="primary-btn" type="button">+ Obat Baru</button>
                 <button id="restockBtn" class="secondary-btn" type="button">+ Restok</button>
               </div>
+            </div>
+
+            <div class="inventory-controls">
+              <div class="search-wrap admin-search-wrap inventory-search-wrap">
+                <span aria-hidden="true">⌕</span>
+                <input id="searchInput" type="search" placeholder="Cari obat atau kategori" aria-label="Cari obat di inventory" />
+              </div>
+              <label class="inventory-sort">
+                <span>Urutkan</span>
+                <select id="inventorySortSelect" aria-label="Urutkan obat di inventory">
+                  <option value="default">Urutan default</option>
+                  <option value="stock-asc">Stok terendah ke terbanyak</option>
+                  <option value="price-asc">Harga jual murah ke mahal</option>
+                  <option value="expiry-asc">Expired terdekat ke terlama</option>
+                </select>
+              </label>
             </div>
 
             <div class="table-wrap">
