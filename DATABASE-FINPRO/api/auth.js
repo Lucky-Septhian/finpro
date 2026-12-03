@@ -43,6 +43,8 @@ export default async function handler(req, res) {
     const cleanName = typeof fullName === "string" ? fullName.trim() : "";
     const cleanUsername = typeof username === "string" ? username.trim().toLowerCase() : "";
     const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const autoConfirmEmail = process.env.NODE_ENV === "development"
+      && process.env.SUPABASE_AUTO_CONFIRM_EMAIL === "true";
     if (cleanName.length < 1 || cleanName.length > 100 || !/^[a-z0-9_]{3,30}$/.test(cleanUsername) || !cleanEmail.includes("@")
       || typeof password !== "string" || password.length < 8) {
       return reply(res, 400, { error: "Nama, username, email, atau password tidak valid. Username 3-30 karakter dan password minimal 8 karakter." });
@@ -57,31 +59,44 @@ export default async function handler(req, res) {
       if (usernameError) throw usernameError;
       if (existingUsername) return reply(res, 409, { error: "Username sudah digunakan." });
 
-      const { data, error } = await createSupabaseAuthClient().auth.signUp({
-        email: cleanEmail,
-        password,
-        options: { data: { full_name: cleanName, username: cleanUsername } },
-      });
+      const { data, error } = autoConfirmEmail
+        ? await getSupabaseAdmin().auth.admin.createUser({
+          email: cleanEmail,
+          password,
+          email_confirm: true,
+          user_metadata: { full_name: cleanName, username: cleanUsername },
+        })
+        : await createSupabaseAuthClient().auth.signUp({
+          email: cleanEmail,
+          password,
+          options: { data: { full_name: cleanName, username: cleanUsername } },
+        });
       if (error) {
         console.error("Registration failed:", error.message);
         const clientError = error.status >= 400 && error.status < 500;
+        const emailRateLimitExceeded = /email.*rate.?limit|rate.?limit.*email/i.test(error.message)
+          || (error.status === 429 && !autoConfirmEmail);
         return reply(res, clientError ? error.status : 503, {
-          error: clientError
-            ? "Pendaftaran gagal. Periksa email dan ketentuan password Supabase."
-            : "Layanan pendaftaran sedang tidak tersedia.",
+          error: emailRateLimitExceeded
+            ? "Batas email Supabase tercapai. Menghapus akun tidak mereset kuota; tunggu kuota pulih atau konfigurasi SMTP sendiri."
+            : clientError
+              ? "Pendaftaran gagal. Periksa email dan ketentuan password Supabase."
+              : "Layanan pendaftaran sedang tidak tersedia.",
         });
       }
 
-      if (!data.session) {
+      if (!autoConfirmEmail && !data.session) {
         return reply(res, 201, {
-          role: null,
           requiresEmailConfirmation: true,
           message: "Akun berhasil dibuat. Silakan cek email dan verifikasi sebelum login.",
         });
       }
 
-      setSessionCookie(req, res, "customer", data.user.id);
-      return reply(res, 201, { role: "customer" });
+      if (!data.user) throw new Error("Supabase did not return the created user.");
+      return reply(res, 201, {
+        requiresEmailConfirmation: false,
+        message: "Akun berhasil dibuat. Silakan login dengan username atau email.",
+      });
     } catch (error) {
       console.error("Registration failed:", error.message);
       return reply(res, 503, { error: "Layanan pendaftaran tidak tersedia. Periksa konfigurasi Supabase." });

@@ -23,6 +23,7 @@ const apiRoutes = new Map([
 for (const [key, value] of Object.entries(loadEnv("development", process.cwd(), ""))) {
   if (process.env[key] === undefined) process.env[key] = value;
 }
+if (process.env.NODE_ENV === undefined) process.env.NODE_ENV = "development";
 
 const server = createHttpServer();
 const vite = await createViteServer({

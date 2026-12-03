@@ -63,12 +63,21 @@
     </div>
 
     <div id="appShell" class="app-shell hidden">
-      <aside class="sidebar">
+      <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+      <aside id="appSidebar" class="sidebar" aria-label="Navigasi utama">
         <div class="brand">
           <div class="brand-icon">+</div>
           <div>
             <p class="brand-kicker">Healthcare</p>
             <h2>Smart Medicine</h2>
+          </div>
+        </div>
+
+        <div class="sidebar-welcome">
+          <div class="welcome-avatar" aria-hidden="true">+</div>
+          <div>
+            <span>Selamat datang,</span>
+            <strong id="sidebarWelcomeName">Pelanggan</strong>
           </div>
         </div>
 
@@ -114,9 +123,16 @@
 
       <main class="main-content">
         <header class="topbar">
-          <div>
-            <p class="eyebrow">Apotek dashboard</p>
-            <h1>Smart Medicine</h1>
+          <div class="topbar-leading">
+            <button id="sidebarToggleBtn" class="sidebar-toggle" type="button" aria-label="Buka menu navigasi" aria-controls="appSidebar" aria-expanded="false">
+              <span></span>
+              <span></span>
+              <span></span>
+            </button>
+            <div>
+              <p class="eyebrow">Apotek dashboard</p>
+              <h1>Smart Medicine</h1>
+            </div>
           </div>
           <div class="header-actions">
             <div class="search-wrap">

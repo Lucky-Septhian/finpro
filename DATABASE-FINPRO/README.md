@@ -19,6 +19,7 @@ The schema creates the medicine catalog, customer orders and order items, plus P
 Never commit `.env` or expose the Supabase service-role key in browser code or a `VITE_*` variable. The service-role key bypasses Row Level Security and is used only by Vercel Functions.
 Customers can register with their name, username, email, and password from the login screen. Supabase Auth manages customer credentials; if email confirmation is enabled in Supabase, customers must verify their email before logging in. New accounts are always assigned the `customer` role. They can sign in with their email or username.
 Customers can edit their full name and username from Settings → Edit Profile. Their login email is shown but cannot be changed there.
+For local testing only, set `SUPABASE_AUTO_CONFIRM_EMAIL=true` in `.env.local` to create already-confirmed accounts without sending verification emails. This option is restricted to development mode and is ignored in production. Leave it `false` in deployment.
 
 ## Vercel deployment
 

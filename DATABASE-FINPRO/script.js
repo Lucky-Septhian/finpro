@@ -132,6 +132,10 @@ const authMessage = document.getElementById("authMessage");
 const logoutBtn = document.getElementById("logoutBtn");
 const settingsToggleBtn = document.getElementById("settingsToggleBtn");
 const settingsMenu = document.getElementById("settingsMenu");
+const sidebar = document.getElementById("appSidebar");
+const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+const sidebarWelcomeName = document.getElementById("sidebarWelcomeName");
 const profileModal = document.getElementById("profileModal");
 const profileForm = document.getElementById("profileForm");
 const profileName = document.getElementById("profileName");
@@ -1599,6 +1603,36 @@ function setRole(role) {
   showView(role === "customer" ? "customer" : currentAdminView);
 }
 
+function setSidebarOpen(isOpen) {
+  const isMobile = window.matchMedia("(max-width: 980px)").matches;
+  const shouldOpen = isMobile && isOpen;
+  appShell.classList.toggle("sidebar-open", shouldOpen);
+  document.body.classList.toggle("sidebar-open", shouldOpen);
+  sidebarToggleBtn.setAttribute("aria-expanded", String(shouldOpen));
+  sidebarToggleBtn.setAttribute("aria-label", shouldOpen ? "Tutup menu navigasi" : "Buka menu navigasi");
+  sidebar.setAttribute("aria-hidden", String(isMobile && !shouldOpen));
+  sidebar.inert = isMobile && !shouldOpen;
+  sidebarBackdrop.setAttribute("aria-hidden", String(!shouldOpen));
+}
+
+function closeMobileSidebar() {
+  setSidebarOpen(false);
+}
+
+function setSidebarWelcomeName(name) {
+  sidebarWelcomeName.textContent = name || "Pelanggan";
+}
+
+async function loadCustomerWelcome() {
+  try {
+    const result = await apiRequest("/api/profile");
+    setSidebarWelcomeName(result.profile.fullName || result.profile.username);
+  } catch (error) {
+    console.error("Could not load customer welcome profile:", error);
+    setSidebarWelcomeName("Pelanggan");
+  }
+}
+
 function setAuthMessage(message, isError = false) {
   if (!authMessage) return;
   authMessage.textContent = message;
@@ -1625,7 +1659,10 @@ async function openAppForRole(role) {
   showView(role === "customer" ? "customer" : currentAdminView);
   loginScreen.classList.add("hidden");
   appShell.classList.remove("hidden");
-  if (role === "customer") await loadCustomerPayments();
+  if (role === "customer") {
+    void loadCustomerWelcome();
+    await loadCustomerPayments();
+  }
   if (role === "admin") await loadAdminPayments();
 }
 
@@ -1651,6 +1688,7 @@ async function handleLoginSubmit(event) {
 async function handleRegisterSubmit(event) {
   event.preventDefault();
   const email = registerEmail.value.trim();
+  const username = registerUsername.value.trim().toLowerCase();
   const password = registerPassword.value;
   if (password !== registerPasswordConfirm.value) {
     setAuthMessage("Konfirmasi password tidak sama.", true);
@@ -1664,21 +1702,18 @@ async function handleRegisterSubmit(event) {
       body: {
         action: "register",
         fullName: registerFullName.value.trim(),
-        username: registerUsername.value.trim().toLowerCase(),
+        username,
         email,
         password,
       },
     });
 
     registerForm.reset();
-    if (result.requiresEmailConfirmation) {
-      showAuthForm("login");
-      setAuthMessage(result.message || "Akun dibuat. Verifikasi email sebelum login.");
-      loginUsername.value = email;
-      return;
-    }
-
-    await openAppForRole(result.role);
+    showAuthForm("login");
+    loginUsername.value = username || email;
+    setAuthMessage(result.message || (result.requiresEmailConfirmation
+      ? "Akun dibuat. Verifikasi email sebelum login."
+      : "Akun berhasil dibuat. Silakan login."));
   } catch (error) {
     console.error("Registration failed:", error);
     setAuthMessage(error.message || "Pendaftaran tidak berhasil.", true);
@@ -1744,6 +1779,7 @@ async function handleProfileSubmit(event) {
     });
     profileName.value = result.profile.fullName;
     profileUsername.value = result.profile.username;
+    setSidebarWelcomeName(result.profile.fullName);
     setProfileMessage("Profil berhasil diperbarui.");
   } catch (error) {
     console.error("Could not update profile:", error);
@@ -1758,6 +1794,7 @@ async function handleLogout() {
   closeCheckoutModal();
   closeProfileModal();
   closeSettingsMenu();
+  closeMobileSidebar();
   localStorage.removeItem(STORAGE_KEYS.auth);
   let logoutFailed = false;
   try {
@@ -1783,6 +1820,7 @@ async function restoreAuthSession() {
   localStorage.removeItem(STORAGE_KEYS.auth);
   appShell.classList.add("hidden");
   loginScreen.classList.remove("hidden");
+  closeMobileSidebar();
 
   try {
     const result = await apiRequest("/api/auth");
@@ -1794,7 +1832,10 @@ async function restoreAuthSession() {
     appShell.classList.remove("hidden");
     loginScreen.classList.add("hidden");
     showView(role === "customer" ? "customer" : currentAdminView);
-    if (role === "customer") await loadCustomerPayments();
+    if (role === "customer") {
+      void loadCustomerWelcome();
+      await loadCustomerPayments();
+    }
     if (role === "admin") await loadAdminPayments();
   } catch (error) {
     if (error.status !== 401) {
@@ -2285,6 +2326,7 @@ exportExcelBtn.addEventListener("click", exportReportToExcel);
 navButtons.forEach((button) => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
+  closeMobileSidebar();
     if (button.dataset.view === "payments") void loadCustomerPayments();
     if (button.dataset.view === "admin-payments") void loadAdminPayments();
   });
@@ -2310,6 +2352,17 @@ if (settingsToggleBtn) {
   settingsToggleBtn.addEventListener("click", toggleSettingsMenu);
 }
 
+sidebarToggleBtn.addEventListener("click", () => {
+  setSidebarOpen(!appShell.classList.contains("sidebar-open"));
+});
+sidebarBackdrop.addEventListener("click", closeMobileSidebar);
+window.addEventListener("resize", () => {
+  closeMobileSidebar();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeMobileSidebar();
+});
+
 if (settingsMenu) {
   settingsMenu.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-setting-action]");
@@ -2317,6 +2370,7 @@ if (settingsMenu) {
 
     const action = actionEl.dataset.settingAction;
     closeSettingsMenu();
+    closeMobileSidebar();
 
     if (action === "logout") {
       handleLogout();
@@ -2505,5 +2559,6 @@ printReceiptBtn.addEventListener("click", () => {
 });
 
 document.body.dataset.role = currentRole;
+closeMobileSidebar();
 renderAll();
 restoreAuthSession();
