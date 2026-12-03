@@ -8,7 +8,7 @@ The Vercel project root is `DATABASE-FINPRO` in this repository. It serves the V
 2. Open the project's SQL Editor and run [`supabase/schema.sql`](./supabase/schema.sql).
 3. Keep the existing [`Database.sql`](../Database.sql) for the original MySQL database. It is not the Supabase schema.
 
-The schema creates the medicine catalog, customer orders and order items, plus PostgreSQL functions that atomically reserve inventory during checkout and apply admin stock changes. Re-run the schema after updating an existing project so order items also keep a snapshot of the medicine category for historical reports.
+The schema creates the medicine catalog, customer orders and order items, plus PostgreSQL functions that atomically reserve inventory during checkout and apply admin stock changes. Medicine creation, editing, and soft deletion use `/api/medicines`; restocks and in-person sales use the `adjust_medicine_stock` function. A restock can include a new `expiry_date`, which is updated atomically with the stock. Re-run the schema after updating an existing project to add the `medicines.active` soft-delete column, update the stock function, and keep order items' medicine-category snapshots for historical reports.
 
 ## Local development
 

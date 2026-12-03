@@ -77,6 +77,9 @@ CREATE TABLE IF NOT EXISTS public.medicines (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.medicines
+  ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE;
+
 CREATE TABLE IF NOT EXISTS public.customer_orders (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   order_code TEXT NOT NULL UNIQUE,
@@ -305,6 +308,7 @@ DECLARE
   v_entry JSONB;
   v_id BIGINT;
   v_delta INTEGER;
+  v_expiry_date DATE;
   v_stock INTEGER;
   v_seen_ids BIGINT[] := ARRAY[]::BIGINT[];
 BEGIN
@@ -320,7 +324,11 @@ BEGIN
     BEGIN
       v_id := (v_entry->>'id')::BIGINT;
       v_delta := (v_entry->>'delta')::INTEGER;
-    EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN
+      v_expiry_date := NULL;
+      IF v_entry ? 'expiry_date' THEN
+        v_expiry_date := (v_entry->>'expiry_date')::DATE;
+      END IF;
+    EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range OR invalid_datetime_format OR datetime_field_overflow THEN
       RAISE EXCEPTION 'Invalid stock adjustments';
     END;
 
@@ -350,8 +358,10 @@ BEGIN
   LOOP
     v_id := (v_entry->>'id')::BIGINT;
     v_delta := (v_entry->>'delta')::INTEGER;
+    v_expiry_date := NULLIF(v_entry->>'expiry_date', '')::DATE;
     UPDATE public.medicines
       SET stock = stock + v_delta,
+          expiry_date = COALESCE(v_expiry_date, expiry_date),
           status = CASE
             WHEN stock + v_delta <= 0 THEN 'Habis'
             WHEN stock + v_delta <= 20 THEN 'Stok Rendah'

@@ -70,12 +70,14 @@ const reportUnitsValue = document.getElementById("reportUnitsValue");
 const reportTransactionsValue = document.getElementById("reportTransactionsValue");
 const addMedicineBtn = document.getElementById("addMedicineBtn");
 const restockBtn = document.getElementById("restockBtn");
-const saleBtn = document.getElementById("saleBtn");
-const medicineModal = document.getElementById("medicineModal");
 const medicineForm = document.getElementById("medicineForm");
-const modalTitle = document.getElementById("modalTitle");
-const closeModalBtn = document.getElementById("closeModalBtn");
+const medicineFormTitle = document.getElementById("medicineFormTitle");
+const closeMedicineFormBtn = document.getElementById("closeMedicineFormBtn");
 const cancelBtn = document.getElementById("cancelBtn");
+const restockForm = document.getElementById("restockForm");
+const restockMedicineSelect = document.getElementById("restockMedicineId");
+const restockQuantity = document.getElementById("restockQuantity");
+const restockExpiryDate = document.getElementById("restockExpiryDate");
 const searchInput = document.getElementById("searchInput");
 const saleForm = document.getElementById("saleForm");
 const saleMedicineSelect = document.getElementById("saleMedicineSelect");
@@ -87,8 +89,14 @@ const adminCartList = document.getElementById("adminCartList");
 const saleCartTotal = document.getElementById("saleCartTotal");
 const clearSaleCartBtn = document.getElementById("clearSaleCartBtn");
 const customerSearch = document.getElementById("customerSearch");
+const customerHeaderSearch = document.getElementById("customerHeaderSearch");
 const customerProductList = document.getElementById("customerProductList");
 const customerExpiringTableBody = document.getElementById("customerExpiringTableBody");
+const customerCartToggleBtn = document.getElementById("customerCartToggleBtn");
+const customerCartCount = document.getElementById("customerCartCount");
+const customerCartPanel = document.getElementById("customerCartPanel");
+const customerCartBackdrop = document.getElementById("customerCartBackdrop");
+const customerCartCloseBtn = document.getElementById("customerCartCloseBtn");
 const customerCartItems = document.getElementById("customerCartItems");
 const customerTotal = document.getElementById("customerTotal");
 const customerPortalName = document.getElementById("customerPortalName");
@@ -727,8 +735,9 @@ function exportReportToExcel() {
 
 function getCustomerFilteredProducts() {
   const query = (customerSearch ? customerSearch.value : "").trim().toLowerCase();
-  if (!query) return medicines;
-  return medicines.filter((item) => [item.name, item.category].some((value) => String(value).toLowerCase().includes(query)));
+  const availableMedicines = medicines.filter((item) => Number(item.stock || 0) > 0);
+  if (!query) return availableMedicines;
+  return availableMedicines.filter((item) => [item.name, item.category].some((value) => String(value).toLowerCase().includes(query)));
 }
 
 function getExpiryStatus(dateString) {
@@ -771,6 +780,12 @@ function renderCustomerProducts() {
   if (!customerProductList) return;
 
   const items = getCustomerFilteredProducts();
+
+  if (!items.length) {
+    const hasAvailableMedicines = medicines.some((item) => Number(item.stock || 0) > 0);
+    customerProductList.innerHTML = `<div class="empty-state">${hasAvailableMedicines ? "Tidak ada obat yang cocok dengan pencarian." : "Belum ada obat dengan stok tersedia."}</div>`;
+    return;
+  }
 
   customerProductList.innerHTML = items
     .map((item) => {
@@ -826,6 +841,15 @@ function renderExpiringCustomerProducts() {
 
 function renderCustomerCart() {
   if (!customerCartItems) return;
+  const itemCount = customerCart.reduce((sum, item) => sum + item.qty, 0);
+  if (customerCartCount) {
+    customerCartCount.textContent = itemCount > 99 ? "99+" : String(itemCount);
+    customerCartCount.hidden = itemCount === 0;
+  }
+  if (customerCartToggleBtn) {
+    const action = window.matchMedia("(max-width: 760px)").matches ? "Buka" : "Lihat";
+    customerCartToggleBtn.setAttribute("aria-label", `${action} keranjang, ${itemCount} barang`);
+  }
 
   if (!customerCart.length) {
     customerCartItems.innerHTML = '<div class="empty-state">Keranjang masih kosong.</div>';
@@ -1789,18 +1813,23 @@ function renderSaleOptions() {
 }
 
 function showView(viewName) {
+  setCustomerCartOpen(false);
   const activeView = currentRole === "customer"
-    ? (viewName === "payments" ? "payments" : "customer")
+    ? (["history", "payments"].includes(viewName) ? viewName : "customer")
     : viewName;
   if (currentRole !== "customer") currentAdminView = activeView;
+  const activeNavView = ["inventory-medicine-form", "inventory-restock", "inventory-sale"].includes(activeView)
+    ? "inventory"
+    : activeView;
 
   navButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.view === activeView);
+    button.classList.toggle("active", button.dataset.view === activeNavView);
   });
 
   pageSections.forEach((section) => {
     section.classList.toggle("active", section.dataset.page === activeView);
   });
+  if (activeView === "history") renderCustomerPurchaseHistory();
 }
 
 function setRole(role) {
@@ -1828,6 +1857,33 @@ function setSidebarOpen(isOpen) {
 
 function closeMobileSidebar() {
   setSidebarOpen(false);
+}
+
+function setCustomerCartOpen(isOpen) {
+  if (!customerCartPanel) return;
+  const isMobile = window.matchMedia("(max-width: 760px)").matches;
+  const shouldOpen = isMobile && isOpen;
+  const wasOpen = customerCartPanel.classList.contains("is-open");
+
+  customerCartPanel.classList.toggle("is-open", shouldOpen);
+  customerCartPanel.setAttribute("aria-hidden", String(isMobile && !shouldOpen));
+  customerCartPanel.setAttribute("aria-modal", String(shouldOpen));
+  customerCartPanel.inert = isMobile && !shouldOpen;
+  customerCartBackdrop.classList.toggle("is-open", shouldOpen);
+  customerCartBackdrop.setAttribute("aria-hidden", String(!shouldOpen));
+  customerCartToggleBtn.setAttribute("aria-expanded", String(isMobile ? shouldOpen : true));
+  document.body.classList.toggle("customer-cart-open", shouldOpen);
+
+  if (shouldOpen) {
+    customerCartPanel.scrollTop = 0;
+    customerCartCloseBtn.focus();
+  } else if (wasOpen && isMobile) {
+    customerCartToggleBtn.focus();
+  }
+}
+
+function closeCustomerCart() {
+  setCustomerCartOpen(false);
 }
 
 function setSidebarWelcomeName(name) {
@@ -2083,12 +2139,10 @@ function closeReceiptModal() {
   receiptModal.setAttribute("aria-hidden", "true");
 }
 
-function openModal(mode, item = null) {
-  medicineModal.classList.remove("hidden");
-  medicineModal.setAttribute("aria-hidden", "false");
-
+function openMedicineForm(mode, item = null) {
+  showView("inventory-medicine-form");
   if (mode === "create") {
-    modalTitle.textContent = "Tambah Obat";
+    medicineFormTitle.textContent = "Tambah Obat";
     medicineForm.reset();
     formFields.id.value = "";
     formFields.category.value = "Analgesik";
@@ -2097,7 +2151,7 @@ function openModal(mode, item = null) {
     return;
   }
 
-  modalTitle.textContent = "Edit Obat";
+  medicineFormTitle.textContent = "Edit Obat";
   formFields.id.value = item.id;
   formFields.name.value = item.name;
   formFields.category.value = item.category;
@@ -2110,14 +2164,13 @@ function openModal(mode, item = null) {
   setExpiryWarningMessage(formFields.expiry.value);
 }
 
-function closeModal() {
-  medicineModal.classList.add("hidden");
-  medicineModal.setAttribute("aria-hidden", "true");
+function closeMedicineForm() {
   medicineForm.reset();
   if (expiryWarning) {
     expiryWarning.textContent = "";
     expiryWarning.classList.add("hidden");
   }
+  showView("inventory");
 }
 
 function setExpiryWarningMessage(dateString) {
@@ -2211,48 +2264,52 @@ async function handleSaveMedicine(event) {
 
   saveState(STORAGE_KEYS.medicines, medicines);
   renderAll();
-  closeModal();
+  closeMedicineForm();
 }
 
-function chooseMedicineFromPrompt(actionText) {
-  if (!medicines.length) {
-    alert("Belum ada obat yang tersedia.");
-    return null;
+function renderRestockOptions() {
+  if (!restockMedicineSelect) return;
+
+  const medicinesToRestock = medicines.filter((item) => Number(item.stock) < 20);
+  const selectedId = restockMedicineSelect.value;
+  restockMedicineSelect.innerHTML = medicinesToRestock.length
+    ? medicinesToRestock.map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")
+    : '<option value="">Tidak ada obat yang perlu direstok</option>';
+  restockMedicineSelect.disabled = medicinesToRestock.length === 0;
+  restockForm.querySelector('[type="submit"]').disabled = medicinesToRestock.length === 0;
+
+  if (medicinesToRestock.some((item) => String(item.id) === selectedId)) {
+    restockMedicineSelect.value = selectedId;
   }
-
-  const list = medicines
-    .map((item, index) => `${index + 1}. ${item.name} (${item.stock} pcs)`)
-    .join("\n");
-
-  const answer = window.prompt(`${actionText}\n\n${list}\n\nMasukkan nomor obat:`, "1");
-  if (answer === null) return null;
-
-  const index = Number(answer) - 1;
-  if (!Number.isInteger(index) || index < 0 || index >= medicines.length) {
-    alert("Pilihan obat tidak valid.");
-    return null;
-  }
-
-  return medicines[index];
 }
 
-async function handleRestock() {
-  const medicine = chooseMedicineFromPrompt("Pilih obat yang akan direstok");
-  if (!medicine) return;
+async function handleRestockSubmit(event) {
+  event.preventDefault();
 
-  const qtyInput = window.prompt(`Berapa jumlah restok untuk ${medicine.name}?`, "10");
-  if (qtyInput === null) return;
+  const medicine = medicines.find((item) => item.id === Number(restockMedicineSelect.value));
+  if (!medicine) {
+    alert("Pilih obat yang akan direstok.");
+    return;
+  }
 
-  const qty = Number(qtyInput);
+  const qty = Number(restockQuantity.value);
   if (!Number.isSafeInteger(qty) || qty <= 0) {
     alert("Jumlah restok harus berupa bilangan bulat lebih dari 0.");
+    return;
+  }
+
+  const expiryDate = new Date(`${restockExpiryDate.value}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (!restockExpiryDate.value || Number.isNaN(expiryDate.getTime()) || expiryDate < today) {
+    alert("Tanggal expired baru wajib valid dan tidak boleh sudah lewat.");
     return;
   }
 
   try {
     const result = await apiRequest("/api/admin/stock", {
       method: "POST",
-      body: { adjustments: [{ id: medicine.id, delta: qty }] },
+      body: { adjustments: [{ id: medicine.id, delta: qty, expiryDate: restockExpiryDate.value }] },
     });
     const updated = result.medicines.map(mapMedicineFromApi).find((item) => item.id === medicine.id);
     if (!updated) throw new Error("Server tidak mengembalikan stok terbaru.");
@@ -2263,9 +2320,12 @@ async function handleRestock() {
     return;
   }
 
-  addInventoryLog("in", medicine.name, qty, "Penambahan stok");
+  addInventoryLog("in", medicine.name, qty, "Penambahan stok dan pembaruan tanggal expired");
   saveState(STORAGE_KEYS.medicines, medicines);
   renderAll();
+  restockForm.reset();
+  restockQuantity.value = "10";
+  showView("inventory");
 }
 
 async function handleSaleSubmit(event) {
@@ -2417,68 +2477,20 @@ async function handleTableClick(event) {
   if (!medicine) return;
 
   if (actionEl.dataset.action === "edit") {
-    openModal("edit", medicine);
+    openMedicineForm("edit", medicine);
     return;
   }
 
   if (actionEl.dataset.action === "sell") {
-    const qtyInput = window.prompt(`Masukkan jumlah pembelian untuk ${medicine.name}:`, "1");
-    if (qtyInput === null) return;
-
-    const qty = Number(qtyInput);
-    if (!Number.isSafeInteger(qty) || qty <= 0) {
-      alert("Jumlah pembelian harus berupa bilangan bulat lebih dari 0.");
+    if (Number(medicine.stock) <= 0) {
+      alert("Stok obat sudah habis.");
       return;
     }
 
-    if (qty > medicine.stock) {
-      alert(`Stok tidak cukup. Sisa stok: ${medicine.stock}`);
-      return;
+    addAdminCartItem(medicine.id, 1);
+    if (adminCart.some((item) => item.id === medicine.id)) {
+      showView("inventory-sale");
     }
-
-    try {
-      const result = await apiRequest("/api/admin/stock", {
-        method: "POST",
-        body: { adjustments: [{ id: medicine.id, delta: -qty }] },
-      });
-      const updated = result.medicines.map(mapMedicineFromApi).find((item) => item.id === medicine.id);
-      if (!updated) throw new Error("Server tidak mengembalikan stok terbaru.");
-      medicines = medicines.map((item) => item.id === medicine.id ? updated : item);
-    } catch (error) {
-      console.error("Could not update stock for sale:", error);
-      alert(error.message || "Penjualan tidak dapat diproses.");
-      return;
-    }
-
-    const sale = {
-      id: `TRX-${Date.now().toString().slice(-6)}`,
-      date: new Date().toISOString().slice(0, 10),
-      customer: "Umum",
-      total: medicine.price * qty,
-      shippingMethod: "Offline",
-      paymentMethod: "Cash",
-      deliveryAddress: "Pembelian langsung di toko",
-      items: [{
-        name: medicine.name,
-        category: medicine.category,
-        qty,
-        unitPrice: medicine.price,
-        unitCost: hasValidCost(medicine.costPrice) ? Number(medicine.costPrice) : null,
-        expiry: medicine.expiry,
-        subtotal: medicine.price * qty,
-      }],
-      status: "Sudah Dibayar",
-      paymentStatus: "Lunas",
-      deliveryStatus: "Selesai",
-    };
-
-    transactions.unshift(sale);
-    currentReceipt = sale;
-    addInventoryLog("out", medicine.name, qty, "Penjualan kasir offline");
-    saveState(STORAGE_KEYS.medicines, medicines);
-    saveState(STORAGE_KEYS.sales, transactions);
-    renderAll();
-    openReceiptModal(sale);
     return;
   }
 
@@ -2511,6 +2523,7 @@ function renderAll() {
   renderReportDashboard();
   renderSalesProducts();
   renderSaleOptions();
+  renderRestockOptions();
   renderAdminCart();
   renderCustomerProducts();
   renderExpiringCustomerProducts();
@@ -2578,9 +2591,13 @@ sidebarToggleBtn.addEventListener("click", () => {
 sidebarBackdrop.addEventListener("click", closeMobileSidebar);
 window.addEventListener("resize", () => {
   closeMobileSidebar();
+  closeCustomerCart();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeMobileSidebar();
+  if (event.key === "Escape") {
+    closeMobileSidebar();
+    closeCustomerCart();
+  }
 });
 
 if (settingsMenu) {
@@ -2619,25 +2636,29 @@ document.addEventListener("click", (event) => {
   }
 });
 
-addMedicineBtn.addEventListener("click", () => openModal("create"));
-restockBtn.addEventListener("click", handleRestock);
-saleBtn.addEventListener("click", () => {
-  const medicine = chooseMedicineFromPrompt("Pilih obat yang terjual");
-  if (medicine) {
-    if (saleMedicineSelect) {
-      saleMedicineSelect.value = String(medicine.id);
-    }
-    showView("sales");
-  }
-});
-closeModalBtn.addEventListener("click", closeModal);
-cancelBtn.addEventListener("click", closeModal);
+addMedicineBtn.addEventListener("click", () => openMedicineForm("create"));
+restockBtn.addEventListener("click", () => showView("inventory-restock"));
+closeMedicineFormBtn.addEventListener("click", closeMedicineForm);
+cancelBtn.addEventListener("click", closeMedicineForm);
 medicineForm.addEventListener("submit", handleSaveMedicine);
+restockForm.addEventListener("submit", (event) => {
+  void handleRestockSubmit(event);
+});
+document.querySelectorAll("[data-return-inventory]").forEach((button) => {
+  button.addEventListener("click", () => showView("inventory"));
+});
 formFields.expiry.addEventListener("input", (event) => setExpiryWarningMessage(event.target.value));
 medicineTableBody.addEventListener("click", handleTableClick);
 inventoryTableBody.addEventListener("click", handleTableClick);
 searchInput.addEventListener("input", renderInventoryTable);
-customerSearch.addEventListener("input", renderCustomerProducts);
+customerHeaderSearch.addEventListener("input", () => {
+  customerSearch.value = customerHeaderSearch.value;
+  renderCustomerProducts();
+});
+customerSearch.addEventListener("input", () => {
+  customerHeaderSearch.value = customerSearch.value;
+  renderCustomerProducts();
+});
 function handleCustomerProductClick(event) {
   const btn = event.target.closest("[data-customer-product]");
   if (!btn) return;
@@ -2704,7 +2725,20 @@ customerPurchaseHistoryList.addEventListener("click", (event) => {
 
   openReceiptModal(receipt);
 });
-customerCheckoutBtn.addEventListener("click", handleCustomerCheckout);
+customerCartToggleBtn.addEventListener("click", () => {
+  if (window.matchMedia("(max-width: 760px)").matches) {
+    setCustomerCartOpen(true);
+    return;
+  }
+  customerCartPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  customerCartPanel.focus({ preventScroll: true });
+});
+customerCartCloseBtn.addEventListener("click", closeCustomerCart);
+customerCartBackdrop.addEventListener("click", closeCustomerCart);
+customerCheckoutBtn.addEventListener("click", () => {
+  closeCustomerCart();
+  handleCustomerCheckout();
+});
 confirmCheckoutBtn.addEventListener("click", finalizeCustomerCheckout);
 customerPaymentOrders.addEventListener("click", (event) => {
   const button = event.target.closest("[data-report-payment]");
@@ -2767,11 +2801,6 @@ checkoutPaymentDetails.addEventListener("click", (event) => {
   if (bankButton || walletButton) renderCheckoutPaymentDetails();
 });
 saleForm.addEventListener("submit", handleSaleSubmit);
-medicineModal.addEventListener("click", (event) => {
-  if (event.target.dataset.close === "true") {
-    closeModal();
-  }
-});
 receiptModal.addEventListener("click", (event) => {
   if (event.target.dataset.closeReceipt === "true") {
     closeReceiptModal();
@@ -2793,5 +2822,6 @@ printReceiptBtn.addEventListener("click", () => {
 
 document.body.dataset.role = currentRole;
 closeMobileSidebar();
+closeCustomerCart();
 renderAll();
 restoreAuthSession();

@@ -86,13 +86,13 @@
         <nav class="nav">
           <button class="nav-item active" data-view="dashboard">Dashboard</button>
           <button class="nav-item" data-view="inventory">Inventory</button>
-          <button class="nav-item" data-view="sales">Sales</button>
           <button class="nav-item" data-view="admin-payments">Pembayaran</button>
           <button class="nav-item" data-view="reports">Reports</button>
         </nav>
 
         <nav class="customer-nav" aria-label="Navigasi customer">
           <button class="nav-item active" data-view="customer">Belanja</button>
+          <button class="nav-item" data-view="history">Riwayat Pembelian</button>
           <button class="nav-item customer-payments-link" data-view="payments">
             Pembayaran Belum Lunas
             <span id="unpaidPaymentCount" class="unpaid-payment-count">0</span>
@@ -132,10 +132,22 @@
             </div>
           </div>
           <div class="header-actions">
-            <div class="search-wrap">
+            <div class="search-wrap admin-search-wrap">
               <span>⌕</span>
               <input id="searchInput" type="search" placeholder="Cari obat atau kategori" />
             </div>
+            <div class="search-wrap customer-header-search">
+              <span>⌕</span>
+              <input id="customerHeaderSearch" type="search" placeholder="Cari obat untuk dibeli" />
+            </div>
+            <button id="customerCartToggleBtn" class="customer-cart-toggle" type="button" aria-label="Buka keranjang" aria-controls="customerCartPanel" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M3 4h2l2.2 11.1a2 2 0 0 0 2 1.6h8.7a2 2 0 0 0 1.9-1.4L22 8H6" />
+                <circle cx="10" cy="20" r="1.2" />
+                <circle cx="18" cy="20" r="1.2" />
+              </svg>
+              <span id="customerCartCount" class="customer-cart-count" hidden>0</span>
+            </button>
           </div>
         </header>
 
@@ -251,8 +263,7 @@
               </div>
               <div class="inventory-actions">
                 <button id="addMedicineBtn" class="primary-btn" type="button">+ Obat Baru</button>
-                <button id="restockBtn" class="secondary-btn">+ Restok</button>
-                <button id="saleBtn" class="secondary-btn">- Penjualan</button>
+                <button id="restockBtn" class="secondary-btn" type="button">+ Restok</button>
               </div>
             </div>
 
@@ -276,6 +287,106 @@
           </div>
         </section>
 
+        <section class="page-section" data-page="inventory-medicine-form">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Inventory</p>
+                <h3 id="medicineFormTitle">Tambah Obat</h3>
+              </div>
+              <button class="secondary-btn" id="closeMedicineFormBtn" type="button">← Kembali ke Inventory</button>
+            </div>
+
+            <form id="medicineForm">
+              <input type="hidden" id="medicineId" />
+
+              <div class="form-grid">
+                <label>
+                  <span>Nama Obat</span>
+                  <input id="medicineName" type="text" placeholder="Paracetamol" required />
+                </label>
+                <label>
+                  <span>Kategori</span>
+                  <select id="medicineCategory">
+                    <option value="Analgesik">Analgesik</option>
+                    <option value="Antibiotik">Antibiotik</option>
+                    <option value="Vitamin">Vitamin</option>
+                    <option value="Antiseptik">Antiseptik</option>
+                    <option value="Obat Batuk">Obat Batuk</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Tanggal Masuk</span>
+                  <input id="medicineEntryDate" type="date" required />
+                </label>
+                <label class="expiry-field">
+                  <span>Expired</span>
+                  <input id="medicineExpiry" type="date" required />
+                  <small id="medicineExpiryWarning" class="expiry-warning hidden"></small>
+                </label>
+                <label>
+                  <span>Stok</span>
+                  <input id="medicineStock" type="number" min="0" placeholder="50" required />
+                </label>
+                <label>
+                  <span>Status</span>
+                  <select id="medicineStatus">
+                    <option value="Tersedia">Tersedia</option>
+                    <option value="Stok Rendah">Stok Rendah</option>
+                    <option value="Habis">Habis</option>
+                  </select>
+                </label>
+                <label>
+                  <span>Harga Awal / Beli</span>
+                  <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="6000" required />
+                </label>
+                <label>
+                  <span>Harga Jual</span>
+                  <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
+                </label>
+              </div>
+
+              <div class="form-actions">
+                <button type="button" class="secondary-btn" id="cancelBtn">Batal</button>
+                <button type="submit" class="primary-btn">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="page-section" data-page="inventory-restock">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Inventory</p>
+                <h3>Restok Obat</h3>
+              </div>
+              <button class="secondary-btn" data-return-inventory type="button">← Kembali ke Inventory</button>
+            </div>
+
+            <form id="restockForm">
+              <div class="form-grid">
+                <label>
+                  <span>Pilih Obat</span>
+                  <select id="restockMedicineId" required></select>
+                </label>
+                <label>
+                  <span>Jumlah Restok</span>
+                  <input id="restockQuantity" type="number" min="1" step="1" value="10" required />
+                </label>
+                <label>
+                  <span>Tanggal Expired Baru</span>
+                  <input id="restockExpiryDate" type="date" required />
+                </label>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="secondary-btn" data-return-inventory>Batal</button>
+                <button type="submit" class="primary-btn">Simpan Restok</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
         <section class="page-section" data-page="admin-payments">
           <div class="panel">
             <div class="panel-header">
@@ -290,7 +401,14 @@
           </div>
         </section>
 
-        <section class="page-section" data-page="sales">
+        <section class="page-section" data-page="inventory-sale">
+          <div class="panel-header">
+            <div>
+              <p class="section-label">Inventory</p>
+              <h3>Penjualan Langsung</h3>
+            </div>
+            <button class="secondary-btn" data-return-inventory type="button">← Kembali ke Inventory</button>
+          </div>
           <div class="sales-layout">
             <div class="panel sales-catalog-panel">
               <div class="panel-header">
@@ -393,19 +511,24 @@
                 </div>
               </div>
 
-              <div class="customer-search-wrap">
-                <input id="customerSearch" type="search" placeholder="Cari obat untuk dibeli" />
+              <div class="customer-search-toolbar">
+                <div class="customer-search-wrap">
+                  <input id="customerSearch" type="search" placeholder="Cari obat untuk dibeli" />
+                </div>
               </div>
 
               <div id="customerProductList" class="customer-product-list"></div>
             </div>
 
-            <div class="panel cart-panel">
-              <div class="panel-header">
+            <button id="customerCartBackdrop" class="customer-cart-backdrop" type="button" aria-label="Tutup keranjang" aria-hidden="true" tabindex="-1"></button>
+
+            <div id="customerCartPanel" class="panel cart-panel" role="dialog" aria-modal="false" aria-labelledby="customerCartTitle" tabindex="-1">
+              <div class="panel-header customer-cart-header">
                 <div>
                   <p class="section-label">Cart</p>
-                  <h3>Keranjang</h3>
+                  <h3 id="customerCartTitle">Keranjang</h3>
                 </div>
+                <button id="customerCartCloseBtn" class="icon-btn customer-cart-close" type="button" aria-label="Tutup keranjang">×</button>
               </div>
 
               <div id="customerCartItems" class="cart-list"></div>
@@ -420,6 +543,9 @@
             </div>
           </div>
 
+        </section>
+
+        <section class="page-section" data-page="history">
           <div class="panel customer-history-panel">
             <div class="panel-header customer-history-header">
               <div>
@@ -782,74 +908,6 @@
           <div class="form-actions">
             <button type="button" class="secondary-btn" id="cancelProfileBtn">Batal</button>
             <button type="submit" class="primary-btn" id="saveProfileBtn">Simpan perubahan</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <div class="modal hidden" id="medicineModal" aria-hidden="true">
-      <div class="modal-backdrop" data-close="true"></div>
-      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-        <div class="modal-header">
-          <div>
-            <p class="section-label">Form Obat</p>
-            <h3 id="modalTitle">Tambah Obat</h3>
-          </div>
-          <button class="icon-btn close-icon-btn" id="closeModalBtn" aria-label="Tutup"></button>
-        </div>
-
-        <form id="medicineForm">
-          <input type="hidden" id="medicineId" />
-
-          <div class="form-grid">
-            <label>
-              <span>Nama Obat</span>
-              <input id="medicineName" type="text" placeholder="Paracetamol" required />
-            </label>
-            <label>
-              <span>Kategori</span>
-              <select id="medicineCategory">
-                <option value="Analgesik">Analgesik</option>
-                <option value="Antibiotik">Antibiotik</option>
-                <option value="Vitamin">Vitamin</option>
-                <option value="Antiseptik">Antiseptik</option>
-                <option value="Obat Batuk">Obat Batuk</option>
-              </select>
-            </label>
-            <label>
-              <span>Tanggal Masuk</span>
-              <input id="medicineEntryDate" type="date" required />
-            </label>
-            <label class="expiry-field">
-              <span>Expired</span>
-              <input id="medicineExpiry" type="date" required />
-              <small id="medicineExpiryWarning" class="expiry-warning hidden"></small>
-            </label>
-            <label>
-              <span>Stok</span>
-              <input id="medicineStock" type="number" min="0" placeholder="50" required />
-            </label>
-            <label>
-              <span>Status</span>
-              <select id="medicineStatus">
-                <option value="Tersedia">Tersedia</option>
-                <option value="Stok Rendah">Stok Rendah</option>
-                <option value="Habis">Habis</option>
-              </select>
-            </label>
-            <label>
-              <span>Harga Awal / Beli</span>
-              <input id="medicineCostPrice" type="number" min="0" step="100" placeholder="6000" required />
-            </label>
-            <label>
-              <span>Harga Jual</span>
-              <input id="medicinePrice" type="number" min="0" step="100" placeholder="8500" required />
-            </label>
-          </div>
-
-          <div class="form-actions">
-            <button type="button" class="secondary-btn" id="cancelBtn">Batal</button>
-            <button type="submit" class="primary-btn">Simpan</button>
           </div>
         </form>
       </div>
