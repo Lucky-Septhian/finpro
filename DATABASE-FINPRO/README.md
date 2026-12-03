@@ -17,8 +17,8 @@ The schema creates the medicine catalog, customer orders and order items, plus P
 3. Run `npm run dev`. The local server starts Vite and routes `/api/*` requests through the same function handlers used on Vercel. Use `npm run dev:vite` only for frontend-only work; API calls will not work in that mode.
 
 Never commit `.env` or expose the Supabase service-role key in browser code or a `VITE_*` variable. The service-role key bypasses Row Level Security and is used only by Vercel Functions.
-Customers can register with their name, email, and password from the login screen. Supabase Auth manages customer credentials; if email confirmation is enabled in Supabase, customers must verify their email before logging in. New accounts are always assigned the `customer` role.
-Customers can edit their full name from Settings → Edit Profile. Their login email is shown but cannot be changed there.
+Customers can register with their name, username, email, and password from the login screen. Supabase Auth manages customer credentials; if email confirmation is enabled in Supabase, customers must verify their email before logging in. New accounts are always assigned the `customer` role. They can sign in with their email or username.
+Customers can edit their full name and username from Settings → Edit Profile. Their login email is shown but cannot be changed there.
 
 ## Vercel deployment
 

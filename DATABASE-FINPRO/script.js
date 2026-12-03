@@ -120,6 +120,7 @@ const registerForm = document.getElementById("registerForm");
 const loginUsername = document.getElementById("loginUsername");
 const loginPassword = document.getElementById("loginPassword");
 const registerFullName = document.getElementById("registerFullName");
+const registerUsername = document.getElementById("registerUsername");
 const registerEmail = document.getElementById("registerEmail");
 const registerPassword = document.getElementById("registerPassword");
 const registerPasswordConfirm = document.getElementById("registerPasswordConfirm");
@@ -134,6 +135,7 @@ const settingsMenu = document.getElementById("settingsMenu");
 const profileModal = document.getElementById("profileModal");
 const profileForm = document.getElementById("profileForm");
 const profileName = document.getElementById("profileName");
+const profileUsername = document.getElementById("profileUsername");
 const profileEmail = document.getElementById("profileEmail");
 const profileMessage = document.getElementById("profileMessage");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
@@ -1662,6 +1664,7 @@ async function handleRegisterSubmit(event) {
       body: {
         action: "register",
         fullName: registerFullName.value.trim(),
+        username: registerUsername.value.trim().toLowerCase(),
         email,
         password,
       },
@@ -1716,6 +1719,7 @@ async function openProfileModal() {
   try {
     const result = await apiRequest("/api/profile");
     profileName.value = result.profile.fullName;
+    profileUsername.value = result.profile.username || "";
     profileEmail.value = result.profile.email;
     setProfileMessage("");
     profileName.focus();
@@ -1733,9 +1737,13 @@ async function handleProfileSubmit(event) {
   try {
     const result = await apiRequest("/api/profile", {
       method: "PATCH",
-      body: { fullName: profileName.value.trim() },
+      body: {
+        fullName: profileName.value.trim(),
+        username: profileUsername.value.trim().toLowerCase(),
+      },
     });
     profileName.value = result.profile.fullName;
+    profileUsername.value = result.profile.username;
     setProfileMessage("Profil berhasil diperbarui.");
   } catch (error) {
     console.error("Could not update profile:", error);

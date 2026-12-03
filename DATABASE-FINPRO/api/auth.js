@@ -4,7 +4,7 @@ import {
   secureCompare,
   setSessionCookie,
 } from "../lib/session.js";
-import { createSupabaseAuthClient } from "../lib/supabase.js";
+import { createSupabaseAuthClient, getSupabaseAdmin } from "../lib/supabase.js";
 
 function reply(res, status, data) {
   res.setHeader("Cache-Control", "no-store");
@@ -41,17 +41,26 @@ export default async function handler(req, res) {
 
   if (action === "register") {
     const cleanName = typeof fullName === "string" ? fullName.trim() : "";
+    const cleanUsername = typeof username === "string" ? username.trim().toLowerCase() : "";
     const cleanEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (cleanName.length < 1 || cleanName.length > 100 || !cleanEmail.includes("@")
+    if (cleanName.length < 1 || cleanName.length > 100 || !/^[a-z0-9_]{3,30}$/.test(cleanUsername) || !cleanEmail.includes("@")
       || typeof password !== "string" || password.length < 8) {
-      return reply(res, 400, { error: "Nama, email, atau password tidak valid. Password minimal 8 karakter." });
+      return reply(res, 400, { error: "Nama, username, email, atau password tidak valid. Username 3-30 karakter dan password minimal 8 karakter." });
     }
 
     try {
+      const { data: existingUsername, error: usernameError } = await getSupabaseAdmin()
+        .from("profiles")
+        .select("id")
+        .eq("username", cleanUsername)
+        .maybeSingle();
+      if (usernameError) throw usernameError;
+      if (existingUsername) return reply(res, 409, { error: "Username sudah digunakan." });
+
       const { data, error } = await createSupabaseAuthClient().auth.signUp({
         email: cleanEmail,
         password,
-        options: { data: { full_name: cleanName } },
+        options: { data: { full_name: cleanName, username: cleanUsername } },
       });
       if (error) {
         console.error("Registration failed:", error.message);
@@ -98,14 +107,34 @@ export default async function handler(req, res) {
     }
   }
 
-  const cleanEmail = typeof username === "string" ? username.trim().toLowerCase() : "";
-  if (!cleanEmail.includes("@") || typeof password !== "string") {
+  const loginIdentifier = typeof username === "string" ? username.trim().toLowerCase() : "";
+  if (!loginIdentifier || typeof password !== "string") {
     return reply(res, 401, { error: "Email/username atau password salah." });
   }
 
   try {
+    let customerEmail = loginIdentifier;
+    if (!loginIdentifier.includes("@")) {
+      if (!/^[a-z0-9_]{3,30}$/.test(loginIdentifier)) {
+        return reply(res, 401, { error: "Email/username atau password salah." });
+      }
+
+      const supabase = getSupabaseAdmin();
+      const { data: profile, error: profileError } = await supabase.from("profiles")
+        .select("id")
+        .eq("username", loginIdentifier)
+        .maybeSingle();
+      if (profileError) throw profileError;
+      if (!profile) return reply(res, 401, { error: "Email/username atau password salah." });
+
+      const { data: authData, error: authError } = await supabase.auth.admin.getUserById(profile.id);
+      if (authError) throw authError;
+      if (!authData.user?.email) return reply(res, 401, { error: "Email/username atau password salah." });
+      customerEmail = authData.user.email.toLowerCase();
+    }
+
     const { data, error } = await createSupabaseAuthClient().auth.signInWithPassword({
-      email: cleanEmail,
+      email: customerEmail,
       password,
     });
     if (error || !data.user) {

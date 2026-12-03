@@ -3,9 +3,19 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   full_name TEXT NOT NULL CHECK (char_length(full_name) BETWEEN 1 AND 100),
+  username TEXT,
   role TEXT NOT NULL DEFAULT 'customer' CHECK (role = 'customer'),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS username TEXT;
+ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_username_format;
+ALTER TABLE public.profiles
+  ADD CONSTRAINT profiles_username_format
+  CHECK (username IS NULL OR username ~ '^[a-z0-9_]{3,30}$');
+CREATE UNIQUE INDEX IF NOT EXISTS profiles_username_unique_idx
+  ON public.profiles (username)
+  WHERE username IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
@@ -15,6 +25,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_full_name TEXT;
+  v_username TEXT;
 BEGIN
   v_full_name := LEFT(
     COALESCE(
@@ -24,9 +35,14 @@ BEGIN
     ),
     100
   );
+  v_username := NULLIF(LOWER(BTRIM(NEW.raw_user_meta_data->>'username')), '');
 
-  INSERT INTO public.profiles (id, full_name)
-  VALUES (NEW.id, v_full_name)
+  IF v_username IS NOT NULL AND v_username !~ '^[a-z0-9_]{3,30}$' THEN
+    RAISE EXCEPTION 'Invalid username';
+  END IF;
+
+  INSERT INTO public.profiles (id, full_name, username)
+  VALUES (NEW.id, v_full_name, v_username)
   ON CONFLICT (id) DO NOTHING;
   RETURN NEW;
 END;

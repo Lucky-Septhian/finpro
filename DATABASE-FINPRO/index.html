@@ -38,6 +38,10 @@
             <input id="registerFullName" type="text" placeholder="Masukkan nama lengkap" autocomplete="name" maxlength="100" required />
           </label>
           <label>
+            <span>Username (3-30 karakter: huruf, angka, underscore)</span>
+            <input id="registerUsername" type="text" placeholder="contoh: nama_pengguna" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}" required />
+          </label>
+          <label>
             <span>Email</span>
             <input id="registerEmail" type="email" placeholder="nama@email.com" autocomplete="email" required />
           </label>
@@ -714,6 +718,10 @@
             <label>
               <span>Nama lengkap</span>
               <input id="profileName" type="text" maxlength="100" required />
+            </label>
+            <label>
+              <span>Username</span>
+              <input id="profileUsername" type="text" minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}" required />
             </label>
             <label>
               <span>Email login</span>
