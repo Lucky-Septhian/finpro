@@ -112,6 +112,7 @@ const adminPaymentsMessage = document.getElementById("adminPaymentsMessage");
 const adminShipmentsList = document.getElementById("adminShipmentsList");
 const adminShipmentsMessage = document.getElementById("adminShipmentsMessage");
 const refreshAdminShipmentsBtn = document.getElementById("refreshAdminShipmentsBtn");
+const toggleDeliveredShipmentsBtn = document.getElementById("toggleDeliveredShipmentsBtn");
 const checkoutMessage = document.getElementById("checkoutMessage");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
 const checkoutModal = document.getElementById("checkoutModal");
@@ -233,6 +234,7 @@ let paymentCredentials = loadPaymentCredentials();
 let customerOrders = [];
 let adminOrders = [];
 let adminShipmentOrders = [];
+let showDeliveredShipments = false;
 let customerReportOrders = [];
 let adminReportsError = "";
 let adminReportsWarning = "";
@@ -1185,12 +1187,21 @@ async function loadAdminPayments() {
 
 function renderAdminShipments() {
   if (!adminShipmentsList) return;
-  if (!adminShipmentOrders.length) {
-    adminShipmentsList.innerHTML = '<div class="empty-state">Tidak ada pesanan yang siap diproses.</div>';
+  const visibleOrders = adminShipmentOrders.filter((order) => (order.delivery_status === "Terkirim") === showDeliveredShipments);
+  if (toggleDeliveredShipmentsBtn) {
+    toggleDeliveredShipmentsBtn.textContent = showDeliveredShipments
+      ? "Kembali ke Pengiriman Aktif"
+      : "Pesanan Terkirim";
+    toggleDeliveredShipmentsBtn.setAttribute("aria-pressed", String(showDeliveredShipments));
+  }
+  if (!visibleOrders.length) {
+    adminShipmentsList.innerHTML = showDeliveredShipments
+      ? '<div class="empty-state">Belum ada pesanan yang terkirim.</div>'
+      : '<div class="empty-state">Tidak ada pesanan yang siap diproses.</div>';
     return;
   }
 
-  adminShipmentsList.innerHTML = adminShipmentOrders.map((order) => {
+  adminShipmentsList.innerHTML = visibleOrders.map((order) => {
     const deliveryStatus = order.delivery_status === "Menunggu Pembayaran"
       ? "Perlu Disiapkan"
       : order.delivery_status;
@@ -1240,7 +1251,7 @@ async function loadAdminShipments() {
   if (!adminShipmentsList) return false;
   if (adminShipmentsMessage) adminShipmentsMessage.textContent = "";
   try {
-    const result = await apiRequest("/api/admin/shipments");
+    const result = await apiRequest(`/api/admin/shipments${showDeliveredShipments ? "?delivered=true" : ""}`);
     if (!Array.isArray(result.orders)) throw new Error("Data pengiriman dari server tidak valid.");
     adminShipmentOrders = result.orders;
     renderAdminShipments();
@@ -2914,6 +2925,10 @@ document.getElementById("refreshAdminPaymentsBtn").addEventListener("click", () 
   void loadAdminPayments();
 });
 refreshAdminShipmentsBtn.addEventListener("click", () => {
+  void loadAdminShipments();
+});
+toggleDeliveredShipmentsBtn.addEventListener("click", () => {
+  showDeliveredShipments = !showDeliveredShipments;
   void loadAdminShipments();
 });
 closeCheckoutBtn.addEventListener("click", closeCheckoutModal);

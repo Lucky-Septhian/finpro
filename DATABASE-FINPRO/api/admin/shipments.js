@@ -24,10 +24,15 @@ export default async function handler(req, res) {
   try {
     const supabase = getSupabaseAdmin();
     if (req.method === "GET") {
-      const { data, error } = await supabase.from("customer_orders")
+      const showDelivered = req.query?.delivered === "true";
+      let query = supabase.from("customer_orders")
         .select("id, order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, payment_status, delivery_status, tracking_number, created_at, items:customer_order_items(medicine_name, quantity)")
         .or("payment_status.eq.paid,payment_method.eq.Cash")
-        .neq("payment_status", "cancelled")
+        .neq("payment_status", "cancelled");
+      query = showDelivered
+        ? query.eq("delivery_status", "Terkirim")
+        : query.neq("delivery_status", "Terkirim");
+      const { data, error } = await query
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;

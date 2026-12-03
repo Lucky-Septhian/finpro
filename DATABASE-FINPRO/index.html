@@ -597,12 +597,15 @@
 
         <section class="page-section" data-page="admin-shipments">
           <div class="panel">
-            <div class="panel-header">
+            <div class="panel-header shipment-panel-header">
               <div>
                 <p class="section-label">Fulfillment</p>
                 <h3>Persiapan & Pengiriman</h3>
               </div>
-              <button id="refreshAdminShipmentsBtn" class="secondary-btn" type="button">Muat ulang</button>
+              <div class="shipment-header-actions">
+                <button id="toggleDeliveredShipmentsBtn" class="secondary-btn" type="button" aria-controls="adminShipmentsList" aria-pressed="false">Pesanan Terkirim</button>
+                <button id="refreshAdminShipmentsBtn" class="secondary-btn" type="button">Muat ulang</button>
+              </div>
             </div>
             <p id="adminShipmentsMessage" class="payment-message" aria-live="polite"></p>
             <div id="adminShipmentsList" class="admin-shipment-orders"></div>
