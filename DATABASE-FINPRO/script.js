@@ -170,6 +170,12 @@ const profileUsername = document.getElementById("profileUsername");
 const profileEmail = document.getElementById("profileEmail");
 const profileMessage = document.getElementById("profileMessage");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
+const passwordChangeForm = document.getElementById("passwordChangeForm");
+const currentPassword = document.getElementById("currentPassword");
+const newPassword = document.getElementById("newPassword");
+const confirmNewPassword = document.getElementById("confirmNewPassword");
+const passwordChangeMessage = document.getElementById("passwordChangeMessage");
+const changePasswordBtn = document.getElementById("changePasswordBtn");
 const closeProfileBtn = document.getElementById("closeProfileBtn");
 const cancelProfileBtn = document.getElementById("cancelProfileBtn");
 const helpModal = document.getElementById("helpModal");
@@ -2244,7 +2250,9 @@ function showAppConfirmation(message, confirmLabel = "Ya") {
 
 async function openProfileModal() {
   profileForm.reset();
+  passwordChangeForm.reset();
   setProfileMessage("Memuat profil...");
+  setPasswordChangeMessage("");
   profileModal.classList.remove("hidden");
   profileModal.setAttribute("aria-hidden", "false");
 
@@ -2259,6 +2267,11 @@ async function openProfileModal() {
     console.error("Could not load profile:", error);
     setProfileMessage(error.message || "Profil tidak dapat dimuat.", true);
   }
+}
+
+function setPasswordChangeMessage(message, isError = false) {
+  passwordChangeMessage.textContent = message;
+  passwordChangeMessage.classList.toggle("error", isError);
 }
 
 async function handleProfileSubmit(event) {
@@ -2283,6 +2296,34 @@ async function handleProfileSubmit(event) {
     setProfileMessage(error.message || "Profil tidak dapat disimpan.", true);
   } finally {
     saveProfileBtn.disabled = false;
+  }
+}
+
+async function handlePasswordChangeSubmit(event) {
+  event.preventDefault();
+  if (newPassword.value !== confirmNewPassword.value) {
+    setPasswordChangeMessage("Konfirmasi password baru tidak sama.", true);
+    return;
+  }
+
+  changePasswordBtn.disabled = true;
+  setPasswordChangeMessage("Memperbarui password...");
+  try {
+    await apiRequest("/api/profile", {
+      method: "PATCH",
+      body: {
+        action: "change-password",
+        currentPassword: currentPassword.value,
+        newPassword: newPassword.value,
+      },
+    });
+    passwordChangeForm.reset();
+    setPasswordChangeMessage("Password berhasil diperbarui.");
+  } catch (error) {
+    console.error("Could not change password:", error);
+    setPasswordChangeMessage(error.message || "Password tidak dapat diperbarui.", true);
+  } finally {
+    changePasswordBtn.disabled = false;
   }
 }
 
@@ -3055,6 +3096,9 @@ closeReceiptBtn.addEventListener("click", closeReceiptModal);
 closeReceiptActionBtn.addEventListener("click", closeReceiptModal);
 profileForm.addEventListener("submit", (event) => {
   void handleProfileSubmit(event);
+});
+passwordChangeForm.addEventListener("submit", (event) => {
+  void handlePasswordChangeSubmit(event);
 });
 closeProfileBtn.addEventListener("click", closeProfileModal);
 cancelProfileBtn.addEventListener("click", closeProfileModal);

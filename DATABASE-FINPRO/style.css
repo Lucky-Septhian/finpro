@@ -2141,6 +2141,28 @@ body.customer-cart-open {
   color: var(--red);
 }
 
+#profileModal .modal-dialog {
+  max-height: calc(100vh - 28px);
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+}
+
+.password-change-form {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.password-change-heading h4 {
+  margin: 0;
+}
+
+.password-change-heading p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .payment-message {
   margin: 0 0 14px;
   color: #a53d2b;

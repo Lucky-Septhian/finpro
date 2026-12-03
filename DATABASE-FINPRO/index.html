@@ -940,6 +940,30 @@
             <button type="submit" class="primary-btn" id="saveProfileBtn">Simpan perubahan</button>
           </div>
         </form>
+        <form id="passwordChangeForm" class="password-change-form">
+          <div class="password-change-heading">
+            <h4>Ubah password</h4>
+            <p>Masukkan password saat ini untuk mengonfirmasi perubahan.</p>
+          </div>
+          <div class="form-grid">
+            <label>
+              <span>Password saat ini</span>
+              <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" required />
+            </label>
+            <label>
+              <span>Password baru (minimal 8 karakter)</span>
+              <input id="newPassword" name="newPassword" type="password" autocomplete="new-password" minlength="8" required />
+            </label>
+            <label>
+              <span>Konfirmasi password baru</span>
+              <input id="confirmNewPassword" name="confirmNewPassword" type="password" autocomplete="new-password" minlength="8" required />
+            </label>
+          </div>
+          <p id="passwordChangeMessage" class="profile-message" aria-live="polite"></p>
+          <div class="form-actions">
+            <button type="submit" class="primary-btn" id="changePasswordBtn">Ubah password</button>
+          </div>
+        </form>
       </div>
     </div>
 

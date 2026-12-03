@@ -1,5 +1,5 @@
 import { requireRole } from "../lib/session.js";
-import { getSupabaseAdmin } from "../lib/supabase.js";
+import { createSupabaseAuthClient, getSupabaseAdmin } from "../lib/supabase.js";
 
 function reply(res, status, data) {
   res.setHeader("Cache-Control", "no-store");
@@ -48,6 +48,39 @@ export default async function handler(req, res) {
       });
     }
 
+    if (req.body?.action === "change-password") {
+      const currentPassword = typeof req.body.currentPassword === "string" ? req.body.currentPassword : "";
+      const newPassword = typeof req.body.newPassword === "string" ? req.body.newPassword : "";
+      if (!currentPassword || newPassword.length < 8) {
+        return reply(res, 400, { error: "Password saat ini wajib diisi dan password baru minimal 8 karakter." });
+      }
+
+      const { data: authData, error: authError } = await supabase.auth.admin.getUserById(session.userId);
+      if (authError) throw authError;
+      const email = authData.user?.email;
+      if (!email) return reply(res, 404, { error: "Akun tidak ditemukan." });
+
+      const { error: passwordError } = await createSupabaseAuthClient().auth.signInWithPassword({
+        email,
+        password: currentPassword,
+      });
+      if (passwordError) {
+        if ([400, 401, 422].includes(passwordError.status)) {
+          return reply(res, 401, { error: "Password saat ini tidak sesuai." });
+        }
+        throw passwordError;
+      }
+
+      const { error: updateError } = await supabase.auth.admin.updateUserById(session.userId, {
+        password: newPassword,
+      });
+      if (updateError && updateError.status >= 400 && updateError.status < 500) {
+        return reply(res, 400, { error: "Password baru tidak memenuhi ketentuan keamanan Supabase." });
+      }
+      if (updateError) throw updateError;
+      return reply(res, 200, { message: "Password berhasil diperbarui." });
+    }
+
     const fullName = typeof req.body?.fullName === "string" ? req.body.fullName.trim() : "";
     const username = typeof req.body?.username === "string" ? req.body.username.trim().toLowerCase() : "";
     if (fullName.length < 1 || fullName.length > 100) {
@@ -69,6 +102,6 @@ export default async function handler(req, res) {
     return reply(res, 200, { profile: { fullName: profile.full_name, username: profile.username } });
   } catch (error) {
     console.error("Profile request failed:", error.message);
-    return reply(res, 503, { error: "Profil tidak dapat dimuat atau disimpan saat ini." });
+    return reply(res, 503, { error: "Profil atau password tidak dapat diperbarui saat ini." });
   }
 }
