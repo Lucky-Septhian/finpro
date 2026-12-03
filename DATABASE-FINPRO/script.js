@@ -131,6 +131,14 @@ const authMessage = document.getElementById("authMessage");
 const logoutBtn = document.getElementById("logoutBtn");
 const settingsToggleBtn = document.getElementById("settingsToggleBtn");
 const settingsMenu = document.getElementById("settingsMenu");
+const profileModal = document.getElementById("profileModal");
+const profileForm = document.getElementById("profileForm");
+const profileName = document.getElementById("profileName");
+const profileEmail = document.getElementById("profileEmail");
+const profileMessage = document.getElementById("profileMessage");
+const saveProfileBtn = document.getElementById("saveProfileBtn");
+const closeProfileBtn = document.getElementById("closeProfileBtn");
+const cancelProfileBtn = document.getElementById("cancelProfileBtn");
 const receiptModal = document.getElementById("receiptModal");
 const receiptModalContent = document.getElementById("receiptModalContent");
 const closeReceiptBtn = document.getElementById("closeReceiptBtn");
@@ -1689,9 +1697,58 @@ function toggleSettingsMenu() {
   settingsToggleBtn.setAttribute("aria-expanded", String(isHidden));
 }
 
+function setProfileMessage(message, isError = false) {
+  profileMessage.textContent = message;
+  profileMessage.classList.toggle("error", isError);
+}
+
+function closeProfileModal() {
+  profileModal.classList.add("hidden");
+  profileModal.setAttribute("aria-hidden", "true");
+}
+
+async function openProfileModal() {
+  profileForm.reset();
+  setProfileMessage("Memuat profil...");
+  profileModal.classList.remove("hidden");
+  profileModal.setAttribute("aria-hidden", "false");
+
+  try {
+    const result = await apiRequest("/api/profile");
+    profileName.value = result.profile.fullName;
+    profileEmail.value = result.profile.email;
+    setProfileMessage("");
+    profileName.focus();
+  } catch (error) {
+    console.error("Could not load profile:", error);
+    setProfileMessage(error.message || "Profil tidak dapat dimuat.", true);
+  }
+}
+
+async function handleProfileSubmit(event) {
+  event.preventDefault();
+  saveProfileBtn.disabled = true;
+  setProfileMessage("Menyimpan perubahan...");
+
+  try {
+    const result = await apiRequest("/api/profile", {
+      method: "PATCH",
+      body: { fullName: profileName.value.trim() },
+    });
+    profileName.value = result.profile.fullName;
+    setProfileMessage("Profil berhasil diperbarui.");
+  } catch (error) {
+    console.error("Could not update profile:", error);
+    setProfileMessage(error.message || "Profil tidak dapat disimpan.", true);
+  } finally {
+    saveProfileBtn.disabled = false;
+  }
+}
+
 async function handleLogout() {
   closeReceiptModal();
   closeCheckoutModal();
+  closeProfileModal();
   closeSettingsMenu();
   localStorage.removeItem(STORAGE_KEYS.auth);
   let logoutFailed = false;
@@ -2259,7 +2316,11 @@ if (settingsMenu) {
     }
 
     if (action === "profile") {
-      alert("Edit profile akan tersedia di versi berikutnya.");
+      if (currentRole === "customer") {
+        void openProfileModal();
+      } else {
+        alert("Edit profil hanya tersedia untuk akun customer.");
+      }
       return;
     }
 
@@ -2423,6 +2484,14 @@ receiptModal.addEventListener("click", (event) => {
 });
 closeReceiptBtn.addEventListener("click", closeReceiptModal);
 closeReceiptActionBtn.addEventListener("click", closeReceiptModal);
+profileForm.addEventListener("submit", (event) => {
+  void handleProfileSubmit(event);
+});
+closeProfileBtn.addEventListener("click", closeProfileModal);
+cancelProfileBtn.addEventListener("click", closeProfileModal);
+profileModal.addEventListener("click", (event) => {
+  if (event.target.dataset.closeProfile === "true") closeProfileModal();
+});
 printReceiptBtn.addEventListener("click", () => {
   window.print();
 });

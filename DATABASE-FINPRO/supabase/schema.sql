@@ -340,5 +340,6 @@ REVOKE ALL ON FUNCTION public.create_customer_order(TEXT, TEXT, TEXT, TEXT, TEXT
 REVOKE ALL ON FUNCTION public.adjust_medicine_stock(JSONB) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_customer_order(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) TO service_role;
 GRANT EXECUTE ON FUNCTION public.adjust_medicine_stock(JSONB) TO service_role;
+GRANT SELECT, UPDATE ON public.profiles TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.medicines, public.customer_orders, public.customer_order_items TO service_role;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;

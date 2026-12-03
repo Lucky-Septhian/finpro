@@ -15,11 +15,13 @@ function sign(value, secret) {
   return createHmac("sha256", secret).update(value).digest("base64url");
 }
 
-export function createSessionToken(role) {
-  const payload = Buffer.from(JSON.stringify({
+export function createSessionToken(role, userId) {
+  const session = {
     role,
     expiresAt: Date.now() + SESSION_TTL_SECONDS * 1000,
-  })).toString("base64url");
+  };
+  if (userId) session.userId = userId;
+  const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
 
   return `${payload}.${sign(payload, getSecret())}`;
 }
@@ -85,9 +87,9 @@ export function clearSessionCookie(req, res) {
   );
 }
 
-export function setSessionCookie(req, res, role) {
+export function setSessionCookie(req, res, role, userId) {
   const secure = process.env.NODE_ENV === "production" || req.headers["x-forwarded-proto"] === "https";
-  const token = createSessionToken(role);
+  const token = createSessionToken(role, userId);
   res.setHeader(
     "Set-Cookie",
     `${COOKIE_NAME}=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}${secure ? "; Secure" : ""}`,

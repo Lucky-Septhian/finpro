@@ -699,6 +699,36 @@
       </div>
     </div>
 
+    <div class="modal hidden" id="profileModal" aria-hidden="true">
+      <div class="modal-backdrop" data-close-profile="true"></div>
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+        <div class="modal-header">
+          <div>
+            <p class="section-label">Akun</p>
+            <h3 id="profileTitle">Edit Profil</h3>
+          </div>
+          <button class="icon-btn close-icon-btn" id="closeProfileBtn" type="button" aria-label="Tutup"></button>
+        </div>
+        <form id="profileForm">
+          <div class="form-grid">
+            <label>
+              <span>Nama lengkap</span>
+              <input id="profileName" type="text" maxlength="100" required />
+            </label>
+            <label>
+              <span>Email login</span>
+              <input id="profileEmail" type="email" readonly />
+            </label>
+          </div>
+          <p id="profileMessage" class="profile-message" aria-live="polite"></p>
+          <div class="form-actions">
+            <button type="button" class="secondary-btn" id="cancelProfileBtn">Batal</button>
+            <button type="submit" class="primary-btn" id="saveProfileBtn">Simpan perubahan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <div class="modal hidden" id="medicineModal" aria-hidden="true">
       <div class="modal-backdrop" data-close="true"></div>
       <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">

@@ -196,6 +196,10 @@ button {
   text-decoration: underline;
 }
 
+body[data-role="admin"] .settings-item[data-setting-action="profile"] {
+  display: none;
+}
+
 .app-shell {
   display: flex;
   width: 100%;
@@ -1795,6 +1799,18 @@ tbody tr:hover {
 
 .payment-message:empty {
   display: none;
+}
+
+.profile-message {
+  min-height: 1.2em;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.profile-message.error {
+  color: var(--red);
 }
 
 .payment-message {

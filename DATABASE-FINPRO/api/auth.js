@@ -71,7 +71,7 @@ export default async function handler(req, res) {
         });
       }
 
-      setSessionCookie(req, res, "customer");
+      setSessionCookie(req, res, "customer", data.user.id);
       return reply(res, 201, { role: "customer" });
     } catch (error) {
       console.error("Registration failed:", error.message);
@@ -116,7 +116,7 @@ export default async function handler(req, res) {
       return reply(res, 401, { error: "Email atau password salah." });
     }
 
-    setSessionCookie(req, res, "customer");
+    setSessionCookie(req, res, "customer", data.user.id);
     return reply(res, 200, { role: "customer" });
   } catch (error) {
     console.error("Customer login failed:", error.message);

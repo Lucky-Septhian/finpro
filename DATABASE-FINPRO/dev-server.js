@@ -7,6 +7,7 @@ import checkout from "./api/customer/checkout.js";
 import customerPayments from "./api/customer/payments.js";
 import health from "./api/health.js";
 import medicines from "./api/medicines.js";
+import profile from "./api/profile.js";
 
 const apiRoutes = new Map([
   ["/api/admin/payments", adminPayments],
@@ -16,6 +17,7 @@ const apiRoutes = new Map([
   ["/api/customer/payments", customerPayments],
   ["/api/health", health],
   ["/api/medicines", medicines],
+  ["/api/profile", profile],
 ]);
 
 for (const [key, value] of Object.entries(loadEnv("development", process.cwd(), ""))) {
