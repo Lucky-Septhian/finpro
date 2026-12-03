@@ -32,7 +32,7 @@ export default async function handler(req, res) {
         .update({ payment_status: "reported_paid", payment_reported_at: new Date().toISOString() })
         .eq("id", orderId)
         .eq("payment_token_hash", hashToken(paymentToken))
-        .eq("payment_status", "unpaid")
+        .in("payment_status", ["unpaid", "rejected"])
         .select("id, order_code, payment_status")
         .maybeSingle();
       if (error) throw error;
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
     if (!tokens.length) return reply(res, 200, { orders: [] });
 
     const { data, error } = await supabase.from("customer_orders")
-      .select("id, order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, subtotal, shipping_fee, total_amount, payment_status, delivery_status, payment_reported_at, created_at, items:customer_order_items(medicine_name, quantity, unit_price, unit_cost, expiry_date, line_total)")
+      .select("id, order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, subtotal, shipping_fee, total_amount, payment_status, delivery_status, tracking_number, payment_reported_at, created_at, items:customer_order_items(medicine_name, quantity, unit_price, unit_cost, expiry_date, line_total)")
       .in("payment_token_hash", [...new Set(tokens.map(hashToken))])
       .order("created_at", { ascending: false });
     if (error) throw error;

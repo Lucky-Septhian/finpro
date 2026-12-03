@@ -1382,6 +1382,7 @@ body[data-role="customer"] .main-content {
 .table-wrap {
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
@@ -1956,6 +1957,17 @@ body.customer-cart-open {
   gap: 12px;
 }
 
+.purchase-history-meta {
+  flex-wrap: wrap;
+}
+
+.purchase-shipment-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
 .purchase-history-main > div {
   display: flex;
   flex-direction: column;
@@ -1990,6 +2002,11 @@ body.customer-cart-open {
 .status-processing {
   background: rgba(59, 130, 246, 0.1);
   color: #1d4ed8;
+}
+
+.status-rejected {
+  background: rgba(235, 87, 87, 0.12);
+  color: #b42323;
 }
 
 .status-shipping {
@@ -2158,6 +2175,11 @@ body.customer-cart-open {
   color: #2459a6;
 }
 
+.payment-status.rejected {
+  background: #fff0f0;
+  color: #a93232;
+}
+
 .payment-order-items {
   margin: 0;
   padding-left: 20px;
@@ -2196,6 +2218,81 @@ body.customer-cart-open {
 .admin-payment-order > div {
   display: grid;
   gap: 5px;
+}
+
+.admin-payment-order > .admin-payment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reject-payment-btn {
+  background: #c83d3d;
+  box-shadow: none;
+}
+
+.admin-shipment-orders {
+  display: grid;
+  gap: 14px;
+}
+
+.admin-shipment-order {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.shipment-order-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shipment-order-heading > div,
+.shipment-customer {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.shipment-order-heading small,
+.shipment-customer span {
+  color: var(--muted);
+}
+
+.shipment-items {
+  display: grid;
+  gap: 8px;
+}
+
+.shipment-items ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+}
+
+.shipment-update-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.shipment-update-form label {
+  min-width: 0;
+}
+
+.shipment-update-form input,
+.shipment-update-form select {
+  width: 100%;
+  min-width: 0;
 }
 
 .checkout-dialog {
@@ -2921,10 +3018,12 @@ select:focus {
   }
 
   .table-wrap table.data-table {
+    width: max-content;
     min-width: 620px;
   }
 
   .table-wrap table.data-table--wide {
+    width: max-content;
     min-width: 860px;
   }
 
@@ -2967,6 +3066,10 @@ select:focus {
   .admin-payment-order {
     grid-template-columns: 1fr;
     align-items: stretch;
+  }
+
+  .shipment-update-form {
+    grid-template-columns: 1fr;
   }
 
   .report-heading {

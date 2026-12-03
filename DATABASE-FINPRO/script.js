@@ -109,6 +109,9 @@ const customerPaymentsMessage = document.getElementById("customerPaymentsMessage
 const unpaidPaymentCount = document.getElementById("unpaidPaymentCount");
 const adminPaymentOrdersList = document.getElementById("adminPaymentOrders");
 const adminPaymentsMessage = document.getElementById("adminPaymentsMessage");
+const adminShipmentsList = document.getElementById("adminShipmentsList");
+const adminShipmentsMessage = document.getElementById("adminShipmentsMessage");
+const refreshAdminShipmentsBtn = document.getElementById("refreshAdminShipmentsBtn");
 const checkoutMessage = document.getElementById("checkoutMessage");
 const customerCheckoutBtn = document.getElementById("customerCheckoutBtn");
 const checkoutModal = document.getElementById("checkoutModal");
@@ -129,6 +132,13 @@ let addressLookupController = null;
 let activeAddressSuggestionIndex = -1;
 let selectedDemoBank = "BCA";
 let selectedDemoWallet = "DANA";
+const shipmentStatuses = [
+  "Perlu Disiapkan",
+  "Sedang Disiapkan",
+  "Diserahkan ke Kurir",
+  "Dalam Pengiriman",
+  "Terkirim",
+];
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
 const loginForm = document.getElementById("loginForm");
@@ -222,6 +232,7 @@ let customerPurchaseHistory = loadState(STORAGE_KEYS.customerPurchases, []);
 let paymentCredentials = loadPaymentCredentials();
 let customerOrders = [];
 let adminOrders = [];
+let adminShipmentOrders = [];
 let customerReportOrders = [];
 let adminReportsError = "";
 let adminReportsWarning = "";
@@ -896,9 +907,13 @@ function getPurchaseStatusLabel(purchase) {
 
 function getPurchaseStatusClass(status) {
   const normalized = (status || "Sudah Dibayar").toLowerCase();
+  if (normalized.includes("ditolak")) return "status-rejected";
   if (normalized.includes("dibayar") || normalized.includes("lunas")) return "status-paid";
   if (normalized.includes("menunggu")) return "status-processing";
   if (normalized.includes("dibatalkan")) return "status-processing";
+  if (normalized.includes("disiapkan")) return "status-processing";
+  if (normalized.includes("kurir") || normalized.includes("pengiriman")) return "status-shipping";
+  if (normalized.includes("terkirim")) return "status-complete";
   if (normalized.includes("diproses") || normalized.includes("proses")) return "status-processing";
   if (normalized.includes("dikirim")) return "status-shipping";
   if (normalized.includes("selesai")) return "status-complete";
@@ -910,13 +925,17 @@ function mapOrderToReceipt(order) {
     ? "Sudah Dibayar"
     : order.payment_status === "reported_paid"
       ? "Menunggu Konfirmasi"
-      : order.payment_status === "cancelled"
-        ? "Dibatalkan"
-        : "Menunggu Pembayaran";
+      : order.payment_status === "rejected"
+        ? "Pembayaran Ditolak"
+        : order.payment_status === "cancelled"
+          ? "Dibatalkan"
+          : "Menunggu Pembayaran";
+  const deliveryStatus = order.delivery_status || "Menunggu Pembayaran";
 
   return {
     id: order.order_code,
     date: String(order.created_at || "").slice(0, 10),
+    createdAt: order.created_at,
     customer: order.customer_name + (order.customer_phone ? ` (${order.customer_phone})` : ""),
     total: Number(order.total_amount),
     shippingMethod: order.shipping_method,
@@ -933,7 +952,8 @@ function mapOrderToReceipt(order) {
     })),
     status: paymentStatus,
     paymentStatus,
-    deliveryStatus: order.delivery_status,
+    deliveryStatus,
+    trackingNumber: order.tracking_number || "",
   };
 }
 
@@ -942,7 +962,9 @@ function mapOrderToReportSale(order) {
     ? "Lunas"
     : order.payment_status === "reported_paid"
       ? "Menunggu Konfirmasi"
-      : "Menunggu Pembayaran";
+      : order.payment_status === "rejected"
+        ? "Pembayaran Ditolak"
+        : "Menunggu Pembayaran";
 
   return {
     id: order.order_code,
@@ -994,6 +1016,7 @@ function renderCustomerPurchaseHistory() {
     .slice(0, 6)
     .map((purchase) => {
       const status = getPurchaseStatusLabel(purchase);
+      const deliveryStatus = purchase.deliveryStatus || "Menunggu Pembayaran";
       return `
         <div class="purchase-history-item">
           <div class="purchase-history-main">
@@ -1005,6 +1028,10 @@ function renderCustomerPurchaseHistory() {
           </div>
           <div class="purchase-history-meta">
             <small>${purchase.items.length} item • ${escapeHtml(purchase.shippingMethod)}</small>
+            <div class="purchase-shipment-meta">
+              <span class="purchase-status ${getPurchaseStatusClass(deliveryStatus)}">Pengiriman: ${escapeHtml(deliveryStatus)}</span>
+              ${purchase.trackingNumber ? `<small>No. resi: ${escapeHtml(purchase.trackingNumber)}</small>` : ""}
+            </div>
             <button class="secondary-btn history-btn" data-history-id="${escapeHtml(purchase.id)}" type="button">Lihat struk</button>
           </div>
         </div>
@@ -1034,7 +1061,12 @@ function renderCustomerPayments() {
 
   customerPaymentOrders.innerHTML = pendingOrders.map((order) => {
     const isReported = order.payment_status === "reported_paid";
-    const status = isReported ? "Menunggu konfirmasi admin" : "Belum lunas";
+    const isRejected = order.payment_status === "rejected";
+    const status = isReported
+      ? "Menunggu konfirmasi admin"
+      : isRejected
+        ? "Pembayaran ditolak"
+        : "Belum lunas";
     const paymentInstructions = order.payment_method === "Cash"
       ? "Bayar tunai kepada kurir saat pesanan diterima."
       : "";
@@ -1050,7 +1082,7 @@ function renderCustomerPayments() {
             <strong>${escapeHtml(order.order_code)}</strong>
             <small>${formatTimestamp(order.created_at)}</small>
           </div>
-          <span class="payment-status ${isReported ? "reported" : ""}">${status}</span>
+          <span class="payment-status ${isReported ? "reported" : isRejected ? "rejected" : ""}">${status}</span>
         </div>
         <ul class="payment-order-items">${items}</ul>
         <div class="payment-order-meta">
@@ -1064,7 +1096,7 @@ function renderCustomerPayments() {
           <span>Total termasuk ongkir</span>
           <strong>${formatCurrency(Number(order.total_amount))}</strong>
         </div>
-        ${!isReported && credential ? `<button class="primary-btn" data-report-payment="${escapeHtml(order.id)}" type="button">${["Cash", "QRIS"].includes(order.payment_method) ? "Saya sudah membayar" : "Simulasikan pembayaran demo"}</button>` : ""}
+        ${!isReported && credential ? `<button class="primary-btn" data-report-payment="${escapeHtml(order.id)}" type="button">${isRejected ? "Kirim ulang konfirmasi" : ["Cash", "QRIS"].includes(order.payment_method) ? "Saya sudah membayar" : "Simulasikan pembayaran demo"}</button>` : ""}
       </article>
     `;
   }).join("");
@@ -1117,15 +1149,22 @@ function renderAdminPayments() {
 
   adminPaymentOrdersList.innerHTML = adminOrders.map((order) => {
     const isReported = order.payment_status === "reported_paid";
+    const isRejected = order.payment_status === "rejected";
     return `
       <article class="admin-payment-order">
         <div>
           <strong>${escapeHtml(order.order_code)}</strong>
-          <small>${escapeHtml(order.customer_name)} • ${escapeHtml(order.customer_phone)} • ${formatTimestamp(order.created_at)}</small>
+          <small>${escapeHtml(order.customer_name)} • ${escapeHtml(order.customer_phone)}</small>
+          <small>Pesanan masuk: ${formatTimestamp(order.created_at)}</small>
         </div>
-        <span>${isReported ? "Dilaporkan sudah dibayar" : "Belum lunas"}</span>
+        <span>${isReported ? "Dilaporkan sudah dibayar" : isRejected ? "Pembayaran ditolak" : "Belum lunas"}</span>
         <strong>${formatCurrency(Number(order.total_amount))}</strong>
-        <button class="primary-btn" data-confirm-payment="${escapeHtml(order.id)}" type="button">Konfirmasi lunas</button>
+        ${isReported ? `
+          <div class="admin-payment-actions">
+            <button class="primary-btn" data-confirm-payment="${escapeHtml(order.id)}" type="button">Konfirmasi lunas</button>
+            <button class="secondary-btn reject-payment-btn" data-reject-payment="${escapeHtml(order.id)}" type="button">Tolak konfirmasi</button>
+          </div>
+        ` : ""}
       </article>
     `;
   }).join("");
@@ -1141,6 +1180,89 @@ async function loadAdminPayments() {
   } catch (error) {
     console.error("Could not load admin payments:", error);
     if (adminPaymentsMessage) adminPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dimuat.";
+  }
+}
+
+function renderAdminShipments() {
+  if (!adminShipmentsList) return;
+  if (!adminShipmentOrders.length) {
+    adminShipmentsList.innerHTML = '<div class="empty-state">Tidak ada pesanan yang siap diproses.</div>';
+    return;
+  }
+
+  adminShipmentsList.innerHTML = adminShipmentOrders.map((order) => {
+    const deliveryStatus = order.delivery_status === "Menunggu Pembayaran"
+      ? "Perlu Disiapkan"
+      : order.delivery_status;
+    const selectedStatus = shipmentStatuses.includes(deliveryStatus) ? deliveryStatus : shipmentStatuses[0];
+    const items = (order.items || []).map((item) => `
+      <li>${escapeHtml(item.medicine_name)} × ${Number(item.quantity)}</li>
+    `).join("");
+    const options = shipmentStatuses.map((status) => `
+      <option value="${status}" ${status === selectedStatus ? "selected" : ""}>${status}</option>
+    `).join("");
+
+    return `
+      <article class="admin-shipment-order">
+        <div class="shipment-order-heading">
+          <div>
+            <strong>${escapeHtml(order.order_code)}</strong>
+            <small>Pesanan masuk: ${formatTimestamp(order.created_at)}</small>
+          </div>
+          <span class="purchase-status ${getPurchaseStatusClass(deliveryStatus)}">${escapeHtml(deliveryStatus)}</span>
+        </div>
+        <div class="shipment-customer">
+          <strong>${escapeHtml(order.customer_name)} • ${escapeHtml(order.customer_phone)}</strong>
+          <span>Kurir: ${escapeHtml(order.shipping_method)} • Pembayaran: ${order.payment_method === "Cash" ? "Cash/COD" : "Lunas"}</span>
+          <span>Alamat: ${escapeHtml(order.delivery_address)}</span>
+        </div>
+        <div class="shipment-items">
+          <strong>Barang yang perlu disiapkan</strong>
+          <ul>${items || "<li>Detail barang tidak tersedia.</li>"}</ul>
+        </div>
+        <form class="shipment-update-form" data-shipment-form data-order-id="${escapeHtml(order.id)}">
+          <label>
+            <span>Status pengiriman</span>
+            <select name="deliveryStatus">${options}</select>
+          </label>
+          <label>
+            <span>Nomor resi (opsional)</span>
+            <input name="trackingNumber" type="text" maxlength="100" value="${escapeHtml(order.tracking_number || "")}" />
+          </label>
+          <button class="primary-btn" type="submit">Simpan update</button>
+        </form>
+      </article>
+    `;
+  }).join("");
+}
+
+async function loadAdminShipments() {
+  if (!adminShipmentsList) return false;
+  if (adminShipmentsMessage) adminShipmentsMessage.textContent = "";
+  try {
+    const result = await apiRequest("/api/admin/shipments");
+    if (!Array.isArray(result.orders)) throw new Error("Data pengiriman dari server tidak valid.");
+    adminShipmentOrders = result.orders;
+    renderAdminShipments();
+    return true;
+  } catch (error) {
+    console.error("Could not load admin shipments:", error);
+    if (adminShipmentsMessage) adminShipmentsMessage.textContent = error.message || "Data pengiriman tidak dapat dimuat.";
+    return false;
+  }
+}
+
+async function updateAdminShipment(orderId, deliveryStatus, trackingNumber) {
+  try {
+    await apiRequest("/api/admin/shipments", {
+      method: "PATCH",
+      body: { orderId, deliveryStatus, trackingNumber },
+    });
+    const updated = await loadAdminShipments();
+    if (updated && adminShipmentsMessage) adminShipmentsMessage.textContent = "Status pengiriman berhasil disimpan.";
+  } catch (error) {
+    console.error("Could not update shipment:", error);
+    if (adminShipmentsMessage) adminShipmentsMessage.textContent = error.message || "Status pengiriman tidak dapat disimpan.";
   }
 }
 
@@ -1168,17 +1290,21 @@ async function loadAdminReports() {
   }
 }
 
-async function confirmAdminPayment(orderId) {
+async function updateAdminPayment(orderId, action) {
   try {
     await apiRequest("/api/admin/payments", {
       method: "PATCH",
-      body: { orderId },
+      body: { orderId, action },
     });
     await loadAdminPayments();
     await loadAdminReports();
   } catch (error) {
-    console.error("Could not confirm payment:", error);
-    if (adminPaymentsMessage) adminPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dikonfirmasi.";
+    console.error(`Could not ${action} payment:`, error);
+    if (adminPaymentsMessage) {
+      adminPaymentsMessage.textContent = error.message || (action === "reject"
+        ? "Pembayaran tidak dapat ditolak."
+        : "Pembayaran tidak dapat dikonfirmasi.");
+    }
   }
 }
 
@@ -1618,12 +1744,14 @@ function buildReceiptMarkup(receipt) {
     .join("");
 
   const statusValue = receipt.status || receipt.paymentStatus || "Sudah Dibayar";
+  const purchaseTime = receipt.createdAt ? formatTimestamp(receipt.createdAt) : receipt.date || "-";
 
   return `
     <div class="receipt-paper">
       <div class="receipt-top">
         <h5>Smart Medicine</h5>
         <p>Apotek • ${escapeHtml(receipt.date)}</p>
+        <p>Waktu pembelian: ${escapeHtml(purchaseTime)}</p>
       </div>
 
       <div class="receipt-detail">
@@ -1665,6 +1793,7 @@ function buildDigitalReceiptMarkup(receipt) {
   const statusValue = receipt.status || receipt.paymentStatus || "Sudah Dibayar";
   const customerText = escapeHtml(receipt.customer || "Umum");
   const addressText = escapeHtml(receipt.deliveryAddress || "Pembelian langsung di toko");
+  const purchaseTime = receipt.createdAt ? formatTimestamp(receipt.createdAt) : receipt.date || "-";
 
   return `
     <div class="receipt-digital">
@@ -1672,6 +1801,7 @@ function buildDigitalReceiptMarkup(receipt) {
       <div class="receipt-top digital-header">
         <h5>Invoice Digital</h5>
         <p>Nomor: ${escapeHtml(receipt.id)}</p>
+        <p>Waktu pembelian: ${escapeHtml(purchaseTime)}</p>
       </div>
 
       <div class="receipt-detail digital-detail">
@@ -2455,9 +2585,11 @@ async function handleSaleSubmit(event) {
   });
 
   const total = items.reduce((sum, item) => sum + item.subtotal, 0);
+  const createdAt = new Date();
   const newSale = {
     id: `TRX-${Date.now().toString().slice(-6)}`,
-    date: new Date().toISOString().slice(0, 10),
+    date: createdAt.toISOString().slice(0, 10),
+    createdAt: createdAt.toISOString(),
     customer: customerLabel,
     phone: customerPhoneValue,
     total,
@@ -2570,9 +2702,11 @@ exportExcelBtn.addEventListener("click", exportReportToExcel);
 navButtons.forEach((button) => {
   button.addEventListener("click", () => {
     showView(button.dataset.view);
-  closeMobileSidebar();
+    closeMobileSidebar();
     if (button.dataset.view === "payments") void loadCustomerPayments();
+    if (button.dataset.view === "history") void loadCustomerPayments();
     if (button.dataset.view === "admin-payments") void loadAdminPayments();
+    if (button.dataset.view === "admin-shipments") void loadAdminShipments();
     if (button.dataset.view === "reports" && currentRole === "admin") void loadAdminReports();
   });
 });
@@ -2754,14 +2888,33 @@ customerPaymentOrders.addEventListener("click", (event) => {
   if (button) void reportCustomerPayment(button.dataset.reportPayment);
 });
 adminPaymentOrdersList.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-confirm-payment]");
-  if (button) void confirmAdminPayment(button.dataset.confirmPayment);
+  const confirmButton = event.target.closest("[data-confirm-payment]");
+  const rejectButton = event.target.closest("[data-reject-payment]");
+  if (confirmButton) void updateAdminPayment(confirmButton.dataset.confirmPayment, "confirm");
+  if (rejectButton) void updateAdminPayment(rejectButton.dataset.rejectPayment, "reject");
+});
+adminShipmentsList.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-shipment-form]");
+  if (!form) return;
+  event.preventDefault();
+  const submitButton = form.querySelector('button[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
+  void updateAdminShipment(
+    form.dataset.orderId,
+    form.elements.deliveryStatus.value,
+    form.elements.trackingNumber.value,
+  ).finally(() => {
+    if (submitButton && submitButton.isConnected) submitButton.disabled = false;
+  });
 });
 document.getElementById("refreshCustomerPaymentsBtn").addEventListener("click", () => {
   void loadCustomerPayments();
 });
 document.getElementById("refreshAdminPaymentsBtn").addEventListener("click", () => {
   void loadAdminPayments();
+});
+refreshAdminShipmentsBtn.addEventListener("click", () => {
+  void loadAdminShipments();
 });
 closeCheckoutBtn.addEventListener("click", closeCheckoutModal);
 cancelCheckoutBtn.addEventListener("click", closeCheckoutModal);

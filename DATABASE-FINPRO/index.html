@@ -87,6 +87,7 @@
           <button class="nav-item active" data-view="dashboard">Dashboard</button>
           <button class="nav-item" data-view="inventory">Inventory</button>
           <button class="nav-item" data-view="admin-payments">Pembayaran</button>
+          <button class="nav-item" data-view="admin-shipments">Pengiriman</button>
           <button class="nav-item" data-view="reports">Reports</button>
         </nav>
 
@@ -564,6 +565,12 @@
                   <option value="Sudah Dibayar">Sudah Dibayar</option>
                   <option value="Menunggu Pembayaran">Menunggu Pembayaran</option>
                   <option value="Menunggu Konfirmasi">Menunggu Konfirmasi</option>
+                  <option value="Pembayaran Ditolak">Pembayaran Ditolak</option>
+                  <option value="Perlu Disiapkan">Perlu Disiapkan</option>
+                  <option value="Sedang Disiapkan">Sedang Disiapkan</option>
+                  <option value="Diserahkan ke Kurir">Diserahkan ke Kurir</option>
+                  <option value="Dalam Pengiriman">Dalam Pengiriman</option>
+                  <option value="Terkirim">Terkirim</option>
                   <option value="Diproses">Diproses</option>
                   <option value="Dikirim">Dikirim</option>
                   <option value="Selesai">Selesai</option>
@@ -585,6 +592,20 @@
             </div>
             <p id="customerPaymentsMessage" class="payment-message" aria-live="polite"></p>
             <div id="customerPaymentOrders" class="customer-payment-orders"></div>
+          </div>
+        </section>
+
+        <section class="page-section" data-page="admin-shipments">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Fulfillment</p>
+                <h3>Persiapan & Pengiriman</h3>
+              </div>
+              <button id="refreshAdminShipmentsBtn" class="secondary-btn" type="button">Muat ulang</button>
+            </div>
+            <p id="adminShipmentsMessage" class="payment-message" aria-live="polite"></p>
+            <div id="adminShipmentsList" class="admin-shipment-orders"></div>
           </div>
         </section>
 

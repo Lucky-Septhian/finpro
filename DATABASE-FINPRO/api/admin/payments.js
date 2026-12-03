@@ -27,9 +27,30 @@ export default async function handler(req, res) {
     }
 
     const orderId = req.body?.orderId;
+    const action = req.body?.action === undefined ? "confirm" : req.body.action;
     if (typeof orderId !== "string") return reply(res, 400, { error: "Order ID is invalid." });
+    if (!["confirm", "reject"].includes(action)) {
+      return reply(res, 400, { error: "Payment action is invalid." });
+    }
+
+    if (action === "reject") {
+      const { data, error } = await supabase.from("customer_orders")
+        .update({ payment_status: "rejected", paid_at: null })
+        .eq("id", orderId)
+        .eq("payment_status", "reported_paid")
+        .select("id, order_code, payment_status")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return reply(res, 404, { error: "Pembayaran belum dilaporkan atau sudah diperbarui." });
+      return reply(res, 200, { order: data });
+    }
+
     const { data, error } = await supabase.from("customer_orders")
-      .update({ payment_status: "paid", paid_at: new Date().toISOString() })
+      .update({
+        payment_status: "paid",
+        paid_at: new Date().toISOString(),
+        delivery_status: "Perlu Disiapkan",
+      })
       .eq("id", orderId)
       .in("payment_status", ["unpaid", "reported_paid"])
       .select("id, order_code, payment_status, paid_at")
