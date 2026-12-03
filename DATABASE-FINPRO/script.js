@@ -859,8 +859,7 @@ function renderCustomerCart() {
     customerCartCount.hidden = itemCount === 0;
   }
   if (customerCartToggleBtn) {
-    const action = window.matchMedia("(max-width: 760px)").matches ? "Buka" : "Lihat";
-    customerCartToggleBtn.setAttribute("aria-label", `${action} keranjang, ${itemCount} barang`);
+    customerCartToggleBtn.setAttribute("aria-label", `Buka keranjang, ${itemCount} barang`);
   }
 
   if (!customerCart.length) {
@@ -1873,23 +1872,22 @@ function closeMobileSidebar() {
 
 function setCustomerCartOpen(isOpen) {
   if (!customerCartPanel) return;
-  const isMobile = window.matchMedia("(max-width: 760px)").matches;
-  const shouldOpen = isMobile && isOpen;
+  const shouldOpen = isOpen;
   const wasOpen = customerCartPanel.classList.contains("is-open");
 
   customerCartPanel.classList.toggle("is-open", shouldOpen);
-  customerCartPanel.setAttribute("aria-hidden", String(isMobile && !shouldOpen));
+  customerCartPanel.setAttribute("aria-hidden", String(!shouldOpen));
   customerCartPanel.setAttribute("aria-modal", String(shouldOpen));
-  customerCartPanel.inert = isMobile && !shouldOpen;
+  customerCartPanel.inert = !shouldOpen;
   customerCartBackdrop.classList.toggle("is-open", shouldOpen);
   customerCartBackdrop.setAttribute("aria-hidden", String(!shouldOpen));
-  customerCartToggleBtn.setAttribute("aria-expanded", String(isMobile ? shouldOpen : true));
+  customerCartToggleBtn.setAttribute("aria-expanded", String(shouldOpen));
   document.body.classList.toggle("customer-cart-open", shouldOpen);
 
   if (shouldOpen) {
     customerCartPanel.scrollTop = 0;
     customerCartCloseBtn.focus();
-  } else if (wasOpen && isMobile) {
+  } else if (wasOpen) {
     customerCartToggleBtn.focus();
   }
 }
@@ -2742,12 +2740,7 @@ customerPurchaseHistoryList.addEventListener("click", (event) => {
   openReceiptModal(receipt);
 });
 customerCartToggleBtn.addEventListener("click", () => {
-  if (window.matchMedia("(max-width: 760px)").matches) {
-    setCustomerCartOpen(true);
-    return;
-  }
-  customerCartPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  customerCartPanel.focus({ preventScroll: true });
+  setCustomerCartOpen(true);
 });
 customerCartCloseBtn.addEventListener("click", closeCustomerCart);
 customerCartBackdrop.addEventListener("click", closeCustomerCart);
