@@ -513,54 +513,58 @@
               <div class="checkout-section">
                 <div class="checkout-label-row">
                   <span class="checkout-icon">▣</span>
-                  <strong>Shipping Option</strong>
+                  <strong>Pilihan Pengiriman</strong>
                 </div>
                 <div class="shipping-options">
                   <label class="shipping-option">
                     <input type="radio" name="shippingMethod" value="GoSend" checked />
-                    <span>GoSend</span>
+                    <span class="shipping-brand"><img src="/brand-logos/gojek.svg" alt="" /><span>GoSend</span></span>
                     <strong>Rp 15.000</strong>
                   </label>
                   <label class="shipping-option">
                     <input type="radio" name="shippingMethod" value="GrabExpress" />
-                    <span>GrabExpress</span>
+                    <span class="shipping-brand"><img src="/brand-logos/grab.svg" alt="" /><span>GrabExpress</span></span>
                     <strong>Rp 18.000</strong>
                   </label>
                   <label class="shipping-option">
                     <input type="radio" name="shippingMethod" value="JNE" />
-                    <span>JNE</span>
+                    <span class="shipping-brand"><img src="/brand-logos/jne.png" alt="" /><span>JNE</span></span>
                     <strong>Rp 12.000</strong>
                   </label>
                 </div>
+                <small class="shipping-logo-attribution">
+                  Logo JNE: <a href="https://commons.wikimedia.org/wiki/File:New_Logo_JNE.png" target="_blank" rel="noreferrer">Artosaary, CC BY-SA 4.0</a>.
+                </small>
               </div>
 
               <div class="checkout-section">
                 <div class="checkout-label-row">
                   <span class="checkout-icon">◫</span>
-                  <strong>Payment Method</strong>
+                  <strong>Metode Pembayaran</strong>
                 </div>
                 <div class="payment-options">
                   <label class="payment-option">
                     <input type="radio" name="paymentMethod" value="Cash" checked />
-                    <span>Cash</span>
+                    <span>Tunai</span>
                     <strong>Bayar di tempat</strong>
                   </label>
                   <label class="payment-option">
                     <input type="radio" name="paymentMethod" value="E-Wallet" />
                     <span>E-Wallet</span>
-                    <strong>OVO / Dana</strong>
+                    <strong>VA demo (tidak aktif)</strong>
                   </label>
                   <label class="payment-option">
                     <input type="radio" name="paymentMethod" value="QRIS" />
-                    <span>QRIS</span>
-                    <strong>Scan kode QR</strong>
+                    <span class="payment-method-label"><img src="/brand-logos/qris.svg" alt="" />QRIS</span>
+                    <strong>Pindai QRIS untuk membayar</strong>
                   </label>
                   <label class="payment-option">
                     <input type="radio" name="paymentMethod" value="Bank Transfer" />
-                    <span>Bank Transfer</span>
+                    <span>Transfer Bank</span>
                     <strong>BCA / Mandiri</strong>
                   </label>
                 </div>
+                <div id="checkoutPaymentDetails" class="demo-payment-details" aria-live="polite"></div>
               </div>
 
               <div class="checkout-summary">

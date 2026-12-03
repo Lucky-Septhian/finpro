@@ -28,7 +28,9 @@ For local testing only, set `SUPABASE_AUTO_CONFIRM_EMAIL=true` in `.env.local` t
 3. Deploy. The build command is `npm run build`; Vercel detects the `api/` serverless functions automatically.
 4. Check `https://<your-domain>/api/health` to verify the database connection.
 
-Customer checkout creates an unpaid order and reduces stock in one database transaction. The customer can report payment from the “Pembayaran Belum Lunas” page; an admin must confirm it in the “Pembayaran” page. This is manual payment status tracking, not a payment gateway. No account number or QR code is configured.
+Customer checkout creates an unpaid order and reduces stock in one database transaction. The customer can report payment from the “Pembayaran Belum Lunas” page; an admin must confirm it in the “Pembayaran” page. QRIS displays the user-provided scannable code for merchant “TOKO KADO BABYKU”; confirm the merchant name before paying. Bank account and e-wallet VA references remain demo-only and are not real payment credentials. Payment status is tracked manually; there is no payment gateway verification.
+
+Brand assets: the [DANA logo](https://commons.wikimedia.org/wiki/File:Dana_logo.png) is CC0; the [OVO logo](https://commons.wikimedia.org/wiki/File:Logo_ovo_purple.svg) is CC BY-SA 4.0.
 
 The admin Reports page combines local admin sales with customer orders from Supabase. It refreshes when opened and has a manual reload button; unpaid customer orders remain visible in the history and pending summary, while revenue and profit only include paid orders.
 

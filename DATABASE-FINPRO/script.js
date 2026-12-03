@@ -107,6 +107,7 @@ const checkoutAddress = document.getElementById("checkoutAddress");
 const checkoutAddressSuggestions = document.getElementById("checkoutAddressSuggestions");
 const addressAutocompleteStatus = document.getElementById("addressAutocompleteStatus");
 const checkoutOrderPreview = document.getElementById("checkoutOrderPreview");
+const checkoutPaymentDetails = document.getElementById("checkoutPaymentDetails");
 const checkoutItemCount = document.getElementById("checkoutItemCount");
 const checkoutSubtotal = document.getElementById("checkoutSubtotal");
 const checkoutShippingCost = document.getElementById("checkoutShippingCost");
@@ -117,6 +118,8 @@ const confirmCheckoutBtn = document.getElementById("confirmCheckoutBtn");
 let addressLookupTimer = null;
 let addressLookupController = null;
 let activeAddressSuggestionIndex = -1;
+let selectedDemoBank = "BCA";
+let selectedDemoWallet = "DANA";
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
 const loginForm = document.getElementById("loginForm");
@@ -999,7 +1002,7 @@ function renderCustomerPayments() {
     const status = isReported ? "Menunggu konfirmasi admin" : "Belum lunas";
     const paymentInstructions = order.payment_method === "Cash"
       ? "Bayar tunai kepada kurir saat pesanan diterima."
-      : "Hubungi admin apotek untuk mendapatkan instruksi pembayaran manual.";
+      : "";
     const items = (order.items || []).map((item) => `
       <li>${escapeHtml(item.medicine_name)} × ${Number(item.quantity)} — ${formatCurrency(Number(item.line_total))}</li>
     `).join("");
@@ -1019,13 +1022,14 @@ function renderCustomerPayments() {
           <span>Pengiriman: ${escapeHtml(order.shipping_method)}</span>
           <span>Metode: ${escapeHtml(order.payment_method)}</span>
         </div>
-        <p class="payment-instructions">${paymentInstructions}</p>
+        ${paymentInstructions ? `<p class="payment-instructions">${paymentInstructions}</p>` : ""}
+        ${getDemoPaymentDetailsMarkup(order.payment_method, credential, order.order_code)}
         <p class="payment-address">${escapeHtml(order.delivery_address)}</p>
         <div class="payment-order-total">
           <span>Total termasuk ongkir</span>
           <strong>${formatCurrency(Number(order.total_amount))}</strong>
         </div>
-        ${!isReported && credential ? `<button class="primary-btn" data-report-payment="${escapeHtml(order.id)}" type="button">Saya sudah membayar</button>` : ""}
+        ${!isReported && credential ? `<button class="primary-btn" data-report-payment="${escapeHtml(order.id)}" type="button">${["Cash", "QRIS"].includes(order.payment_method) ? "Saya sudah membayar" : "Simulasikan pembayaran demo"}</button>` : ""}
       </article>
     `;
   }).join("");
@@ -1246,6 +1250,81 @@ function updateCheckoutSummary() {
   renderCheckoutOrderPreview();
 }
 
+function getDemoPaymentDetailsMarkup(paymentMethod, credential = {}, orderCode = "PREVIEW") {
+  const orderSuffix = String(orderCode).replace(/[^a-z0-9]/gi, "").slice(-6).toUpperCase() || "PREVIEW";
+  if (paymentMethod === "Cash") return "";
+
+  if (paymentMethod === "QRIS") {
+    return `
+      <div class="demo-payment-details-card">
+        <div class="demo-payment-brand"><img src="/brand-logos/qris.svg" alt="QRIS" /><span>QRIS aktif</span></div>
+        <img class="qris-payment-image" src="/brand-logos/qris-payment-toko-kado-babyku.jpeg" alt="QRIS pembayaran untuk merchant TOKO KADO BABYKU" />
+        <p class="qris-merchant-notice"><strong>Nama merchant: TOKO KADO BABYKU.</strong> Pastikan nama ini sesuai sebelum menyelesaikan pembayaran.</p>
+        <p>Setelah membayar, pilih “Saya sudah membayar”. Admin akan memverifikasi pembayaran secara manual.</p>
+      </div>
+    `;
+  }
+
+  if (paymentMethod === "Bank Transfer") {
+    const bank = credential.bank === "Mandiri" ? "Mandiri" : "BCA";
+    const logo = bank === "Mandiri" ? "mandiri.svg" : "bca.svg";
+    return `
+      <div class="demo-payment-details-card">
+        <div class="demo-payment-brand"><img src="/brand-logos/${logo}" alt="${bank}" /><span>Rekening demo ${bank}</span></div>
+        <strong class="demo-payment-reference">DEMO-NOT-A-REAL-ACCOUNT</strong>
+        <p>Bukan nomor rekening. Transfer sungguhan tidak tersedia dalam mode demo.</p>
+      </div>
+    `;
+  }
+
+  if (paymentMethod === "E-Wallet") {
+    const wallet = credential.wallet === "OVO" ? "OVO" : "DANA";
+    const walletLogo = wallet === "OVO" ? "ovo.svg" : "dana.png";
+    return `
+      <div class="demo-payment-details-card">
+        <div class="demo-payment-brand"><img src="/brand-logos/${walletLogo}" alt="${wallet}" /><span>Virtual Account demo</span></div>
+        <strong class="demo-payment-reference">DEMO-VA-${wallet}-${orderSuffix}</strong>
+        <p>VA ini hanya identitas demo, bukan nomor pembayaran aktif.</p>
+      </div>
+    `;
+  }
+
+  return "";
+}
+
+function renderCheckoutPaymentDetails() {
+  if (!checkoutPaymentDetails) return;
+  const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Cash";
+  if (paymentMethod === "Cash") {
+    checkoutPaymentDetails.innerHTML = "";
+    return;
+  }
+
+  const choices = paymentMethod === "Bank Transfer"
+    ? `
+      <div class="demo-payment-choices" role="group" aria-label="Pilih bank demo">
+        <button type="button" class="${selectedDemoBank === "BCA" ? "selected" : ""}" data-demo-bank-choice="BCA" aria-pressed="${selectedDemoBank === "BCA"}"><img src="/brand-logos/bca.svg" alt="" /> BCA</button>
+        <button type="button" class="${selectedDemoBank === "Mandiri" ? "selected" : ""}" data-demo-bank-choice="Mandiri" aria-pressed="${selectedDemoBank === "Mandiri"}"><img src="/brand-logos/mandiri.svg" alt="" /> Mandiri</button>
+      </div>
+    `
+    : paymentMethod === "E-Wallet"
+      ? `
+        <div class="demo-payment-choices" role="group" aria-label="Pilih e-wallet demo">
+        <button type="button" class="${selectedDemoWallet === "DANA" ? "selected" : ""}" data-demo-wallet-choice="DANA" aria-pressed="${selectedDemoWallet === "DANA"}"><img src="/brand-logos/dana.png" alt="" /> DANA</button>
+        <button type="button" class="${selectedDemoWallet === "OVO" ? "selected" : ""}" data-demo-wallet-choice="OVO" aria-pressed="${selectedDemoWallet === "OVO"}"><img src="/brand-logos/ovo.svg" alt="" /> OVO</button>
+        </div>
+      `
+      : "";
+
+  checkoutPaymentDetails.innerHTML = `
+    ${paymentMethod === "QRIS"
+    ? '<div class="demo-payment-warning qris-active-notice">QRIS aktif. Pembayaran akan dikirim ke merchant yang tertera pada QR.</div>'
+    : '<div class="demo-payment-warning">MODE DEMO — detail ini tidak dapat digunakan untuk melakukan pembayaran.</div>'}
+    ${choices}
+    ${getDemoPaymentDetailsMarkup(paymentMethod, { bank: selectedDemoBank, wallet: selectedDemoWallet })}
+  `;
+}
+
 function hideAddressSuggestions() {
   if (addressLookupTimer !== null) {
     clearTimeout(addressLookupTimer);
@@ -1384,6 +1463,7 @@ function openCheckoutModal() {
   if (checkoutMessage) checkoutMessage.textContent = "";
   renderCheckoutOrderPreview();
   updateCheckoutSummary();
+  renderCheckoutPaymentDetails();
   checkoutModal.classList.remove("hidden");
   checkoutModal.setAttribute("aria-hidden", "false");
 }
@@ -1408,6 +1488,8 @@ async function finalizeCustomerCheckout() {
   const customerPhoneValue = customerPortalPhone ? customerPortalPhone.value.trim() : "";
   const shippingMethod = document.querySelector('input[name="shippingMethod"]:checked')?.value || "GoSend";
   const paymentMethod = document.querySelector('input[name="paymentMethod"]:checked')?.value || "Cash";
+  const selectedBank = selectedDemoBank;
+  const selectedWallet = selectedDemoWallet;
   const deliveryAddress = checkoutAddress.value.trim();
 
   if (!deliveryAddress || deliveryAddress.length > 500) {
@@ -1450,7 +1532,12 @@ async function finalizeCustomerCheckout() {
     }
 
     paymentCredentials = paymentCredentials.filter((entry) => entry.orderId !== result.order.id);
-    paymentCredentials.unshift({ orderId: result.order.id, token: result.paymentToken });
+    paymentCredentials.unshift({
+      orderId: result.order.id,
+      token: result.paymentToken,
+      bank: selectedBank,
+      wallet: selectedWallet,
+    });
     localStorage.setItem(STORAGE_KEYS.paymentCredentials, JSON.stringify(paymentCredentials));
     customerCart = [];
     closeCheckoutModal();
@@ -2668,6 +2755,16 @@ checkoutModal.addEventListener("click", (event) => {
 });
 document.querySelectorAll('input[name="shippingMethod"]').forEach((input) => {
   input.addEventListener("change", updateCheckoutSummary);
+});
+document.querySelectorAll('input[name="paymentMethod"]').forEach((input) => {
+  input.addEventListener("change", renderCheckoutPaymentDetails);
+});
+checkoutPaymentDetails.addEventListener("click", (event) => {
+  const bankButton = event.target.closest("[data-demo-bank-choice]");
+  const walletButton = event.target.closest("[data-demo-wallet-choice]");
+  if (bankButton) selectedDemoBank = bankButton.dataset.demoBankChoice;
+  if (walletButton) selectedDemoWallet = walletButton.dataset.demoWalletChoice;
+  if (bankButton || walletButton) renderCheckoutPaymentDetails();
 });
 saleForm.addEventListener("submit", handleSaleSubmit);
 medicineModal.addEventListener("click", (event) => {

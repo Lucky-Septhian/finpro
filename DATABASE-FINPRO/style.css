@@ -2339,10 +2339,39 @@ tbody tr:hover {
 }
 
 .shipping-option span,
-.payment-option span {
+.payment-option > span {
   flex: 1;
   font-weight: 700;
   color: var(--text);
+}
+
+.shipping-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.shipping-brand > span {
+  flex: 1;
+}
+
+.shipping-brand img {
+  width: 64px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.payment-method-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.payment-method-label img {
+  width: 58px;
+  height: 26px;
+  object-fit: contain;
 }
 
 .shipping-option strong,
@@ -2353,6 +2382,121 @@ tbody tr:hover {
 
 .payment-option:last-child {
   margin-bottom: 4px;
+}
+
+.shipping-logo-attribution {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.shipping-logo-attribution a {
+  color: var(--secondary);
+}
+
+.demo-payment-details {
+  display: grid;
+  gap: 10px;
+}
+
+.demo-payment-warning {
+  padding: 11px 13px;
+  border: 1px solid rgba(180, 83, 9, 0.2);
+  border-radius: 12px;
+  background: #fff7e8;
+  color: #8a4b08;
+  font-size: 0.84rem;
+  font-weight: 800;
+}
+
+.qris-active-notice {
+  border-color: rgba(5, 150, 105, 0.25);
+  background: #ecfdf5;
+  color: #066b4b;
+}
+
+.demo-payment-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demo-payment-choices button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  min-height: 42px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.demo-payment-choices button.selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(28, 165, 143, 0.12);
+}
+
+.demo-payment-choices img {
+  width: 54px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.demo-payment-details-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.demo-payment-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.demo-payment-brand img {
+  width: 76px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.qris-payment-image {
+  display: block;
+  width: 100%;
+  max-width: 380px;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 10px;
+}
+
+.qris-merchant-notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fff7e8;
+  color: #8a4b08 !important;
+}
+
+.demo-payment-reference {
+  overflow-wrap: anywhere;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 1rem;
+}
+
+.demo-payment-details-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
 }
 
 .checkout-summary {
