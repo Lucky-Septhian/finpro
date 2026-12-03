@@ -2042,6 +2042,31 @@ body.customer-cart-open {
   z-index: 1;
 }
 
+#receiptModal {
+  z-index: 120;
+}
+
+.receipt-dialog {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: hidden;
+}
+
+#receiptModal .modal-header,
+#receiptModal .form-actions {
+  flex: 0 0 auto;
+}
+
+#receiptModalContent {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .help-dialog {
   width: min(540px, calc(100% - 28px));
 }
@@ -2972,6 +2997,17 @@ select:focus {
 }
 
 @media (max-width: 560px) {
+  #receiptModal {
+    padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+
+  #receiptModal .receipt-dialog {
+    width: 100%;
+    max-height: 100%;
+    padding: 16px;
+    border-radius: 18px;
+  }
+
   .customer-product-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px 10px;
