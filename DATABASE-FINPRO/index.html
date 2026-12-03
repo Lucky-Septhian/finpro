@@ -358,6 +358,32 @@
         </section>
 
         <section class="page-section" data-page="customer">
+          <div class="panel customer-expiring-panel">
+            <div class="panel-header">
+              <div>
+                <p class="section-label">Info Obat</p>
+                <h3>Obat Segera Kedaluwarsa</h3>
+                <p class="customer-expiring-description">Obat yang akan kedaluwarsa dalam 30 hari ke depan, diurutkan dari tanggal terdekat.</p>
+              </div>
+            </div>
+            <div class="table-wrap customer-expiring-table-wrap">
+              <table class="data-table data-table--wide">
+                <thead>
+                  <tr>
+                    <th>Nama Obat</th>
+                    <th>Kategori</th>
+                    <th>Tanggal Kedaluwarsa</th>
+                    <th>Sisa Waktu</th>
+                    <th>Stok</th>
+                    <th>Harga</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="customerExpiringTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
           <div class="customer-layout">
             <div class="panel">
               <div class="panel-header">
@@ -568,6 +594,7 @@
               <p class="report-description">Pantau kinerja penjualan, laba, dan perputaran obat.</p>
             </div>
             <div class="report-actions">
+              <button type="button" class="secondary-btn" id="refreshReportBtn">Muat ulang</button>
               <button type="button" class="secondary-btn" id="printReportBtn">Cetak Laporan</button>
               <button type="button" class="secondary-btn" id="exportExcelBtn">Export Excel</button>
               <button type="button" class="primary-btn" id="exportPdfBtn">Export PDF</button>
@@ -613,36 +640,41 @@
             <p class="report-filter-message" id="reportFilterMessage" aria-live="polite"></p>
           </div>
 
-          <div class="report-kpi-grid">
-            <article class="report-kpi-card accent-green">
-              <div class="report-kpi-head"><span>Omzet</span><span class="report-kpi-chip">PENDAPATAN</span></div>
+          <div class="stats-grid report-kpi-grid">
+            <article class="stat-card report-kpi-card accent-green">
+              <div class="stat-head report-kpi-head"><span>Omzet Lunas</span><span class="chip success">PENDAPATAN</span></div>
               <h3 id="reportRevenueValue">Rp0</h3>
-              <small>Total nilai obat terjual</small>
+              <small>Nilai obat dari transaksi lunas</small>
             </article>
-            <article class="report-kpi-card accent-blue">
-              <div class="report-kpi-head"><span>Laba Kotor</span><span class="report-kpi-chip">PROFIT</span></div>
+            <article class="stat-card report-kpi-card accent-blue">
+              <div class="stat-head report-kpi-head"><span>Laba Kotor</span><span class="chip info">PROFIT</span></div>
               <h3 id="reportProfitValue">Rp0</h3>
               <small>Omzet setelah dikurangi HPP</small>
             </article>
-            <article class="report-kpi-card accent-orange">
-              <div class="report-kpi-head"><span>Modal HPP</span><span class="report-kpi-chip">BIAYA MODAL</span></div>
+            <article class="stat-card report-kpi-card accent-orange">
+              <div class="stat-head report-kpi-head"><span>Modal HPP</span><span class="chip warning">BIAYA MODAL</span></div>
               <h3 id="reportCostValue">Rp0</h3>
               <small>Harga pokok obat yang terjual</small>
             </article>
-            <article class="report-kpi-card accent-purple">
-              <div class="report-kpi-head"><span>Margin Kotor</span><span class="report-kpi-chip">MARGIN</span></div>
+            <article class="stat-card report-kpi-card accent-purple">
+              <div class="stat-head report-kpi-head"><span>Margin Kotor</span><span class="chip purple">MARGIN</span></div>
               <h3 id="reportMarginValue">0%</h3>
               <small>Rasio laba kotor terhadap omzet</small>
             </article>
-            <article class="report-kpi-card accent-green">
-              <div class="report-kpi-head"><span>Unit Terjual</span><span class="report-kpi-chip">VOLUME</span></div>
+            <article class="stat-card report-kpi-card accent-green">
+              <div class="stat-head report-kpi-head"><span>Unit Terjual</span><span class="chip success">VOLUME</span></div>
               <h3 id="reportUnitsValue">0 pcs</h3>
               <small>Total unit obat terjual</small>
             </article>
-            <article class="report-kpi-card accent-blue">
-              <div class="report-kpi-head"><span>Total Transaksi</span><span class="report-kpi-chip">PESANAN</span></div>
+            <article class="stat-card report-kpi-card accent-blue">
+              <div class="stat-head report-kpi-head"><span>Transaksi Lunas</span><span class="chip info">TERKONFIRMASI</span></div>
               <h3 id="reportTransactionsValue">0</h3>
-              <small>Jumlah transaksi tercatat</small>
+              <small>Jumlah transaksi yang sudah lunas</small>
+            </article>
+            <article class="stat-card report-kpi-card accent-orange">
+              <div class="stat-head report-kpi-head"><span>Menunggu Pembayaran</span><span class="chip warning">PENDING</span></div>
+              <h3 id="reportPendingOrdersValue">0</h3>
+              <small>Nilai obat (di luar ongkir): <strong id="reportPendingOrdersAmount">Rp0</strong></small>
             </article>
           </div>
 
@@ -686,7 +718,8 @@
                       <th>Tanggal</th>
                       <th>Pelanggan</th>
                       <th>Transaksi</th>
-                      <th>Pendapatan</th>
+                      <th>Status</th>
+                      <th>Nilai Obat</th>
                     </tr>
                   </thead>
                   <tbody id="salesHistoryBody"></tbody>

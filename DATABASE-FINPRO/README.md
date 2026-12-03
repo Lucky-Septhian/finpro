@@ -8,7 +8,7 @@ The Vercel project root is `DATABASE-FINPRO` in this repository. It serves the V
 2. Open the project's SQL Editor and run [`supabase/schema.sql`](./supabase/schema.sql).
 3. Keep the existing [`Database.sql`](../Database.sql) for the original MySQL database. It is not the Supabase schema.
 
-The schema creates the medicine catalog, customer orders and order items, plus PostgreSQL functions that atomically reserve inventory during checkout and apply admin stock changes.
+The schema creates the medicine catalog, customer orders and order items, plus PostgreSQL functions that atomically reserve inventory during checkout and apply admin stock changes. Re-run the schema after updating an existing project so order items also keep a snapshot of the medicine category for historical reports.
 
 ## Local development
 
@@ -29,6 +29,8 @@ For local testing only, set `SUPABASE_AUTO_CONFIRM_EMAIL=true` in `.env.local` t
 4. Check `https://<your-domain>/api/health` to verify the database connection.
 
 Customer checkout creates an unpaid order and reduces stock in one database transaction. The customer can report payment from the “Pembayaran Belum Lunas” page; an admin must confirm it in the “Pembayaran” page. This is manual payment status tracking, not a payment gateway. No account number or QR code is configured.
+
+The admin Reports page combines local admin sales with customer orders from Supabase. It refreshes when opened and has a manual reload button; unpaid customer orders remain visible in the history and pending summary, while revenue and profit only include paid orders.
 
 Admin authentication uses the private environment credentials. Customer accounts are individual Supabase Auth users, with their name and customer role stored in `public.profiles`.
 

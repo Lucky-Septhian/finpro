@@ -54,6 +54,9 @@ const reportStartDate = document.getElementById("reportStartDate");
 const reportEndDate = document.getElementById("reportEndDate");
 const reportCategoryFilter = document.getElementById("reportCategoryFilter");
 const reportFilterMessage = document.getElementById("reportFilterMessage");
+const refreshReportBtn = document.getElementById("refreshReportBtn");
+const reportPendingOrdersValue = document.getElementById("reportPendingOrdersValue");
+const reportPendingOrdersAmount = document.getElementById("reportPendingOrdersAmount");
 const reportPeriodButtons = document.querySelectorAll("[data-report-period]");
 const printReportBtn = document.getElementById("printReportBtn");
 const exportExcelBtn = document.getElementById("exportExcelBtn");
@@ -85,6 +88,7 @@ const saleCartTotal = document.getElementById("saleCartTotal");
 const clearSaleCartBtn = document.getElementById("clearSaleCartBtn");
 const customerSearch = document.getElementById("customerSearch");
 const customerProductList = document.getElementById("customerProductList");
+const customerExpiringTableBody = document.getElementById("customerExpiringTableBody");
 const customerCartItems = document.getElementById("customerCartItems");
 const customerTotal = document.getElementById("customerTotal");
 const customerPortalName = document.getElementById("customerPortalName");
@@ -203,6 +207,9 @@ let customerPurchaseHistory = loadState(STORAGE_KEYS.customerPurchases, []);
 let paymentCredentials = loadPaymentCredentials();
 let customerOrders = [];
 let adminOrders = [];
+let customerReportOrders = [];
+let adminReportsError = "";
+let adminReportsWarning = "";
 let inventoryLogs = loadState(STORAGE_KEYS.logs, seedLogs);
 let currentReceipt = transactions[0] || null;
 let customerCart = [];
@@ -451,7 +458,11 @@ function getFilteredReportSales() {
   }
 
   const category = reportCategoryFilter.value;
-  const rows = transactions.flatMap((sale) => {
+  const reportSales = [
+    ...transactions.map((sale) => ({ ...sale, isPaid: true, paymentStatus: "Lunas" })),
+    ...customerReportOrders,
+  ];
+  const rows = reportSales.flatMap((sale) => {
     const date = String(sale.date || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
     if (startDate && date < startDate) return [];
@@ -482,18 +493,23 @@ function getFilteredReportSales() {
 
     if (!items.length) return [];
 
-    const hasMissingCost = items.some((item) => item.cost === null);
-    const revenue = items.reduce((sum, item) => sum + item.revenue, 0);
-    const cost = hasMissingCost ? null : items.reduce((sum, item) => sum + item.cost, 0);
+    const isPaid = sale.isPaid !== false;
+    const hasMissingCost = isPaid && items.some((item) => item.cost === null);
+    const orderRevenue = items.reduce((sum, item) => sum + item.revenue, 0);
+    const orderCost = items.reduce((sum, item) => sum + item.cost, 0);
+    const revenue = isPaid ? orderRevenue : 0;
+    const cost = !isPaid ? 0 : hasMissingCost ? null : orderCost;
 
     return [{
       sale,
       date,
       items,
+      isPaid,
+      orderRevenue,
       revenue,
       cost,
       profit: cost === null ? null : revenue - cost,
-      units: items.reduce((sum, item) => sum + item.quantity, 0),
+      units: isPaid ? items.reduce((sum, item) => sum + item.quantity, 0) : 0,
       hasMissingCost,
     }];
   });
@@ -506,24 +522,26 @@ function renderSalesHistory(reportRows) {
     .sort((first, second) => second.date.localeCompare(first.date))
     .slice(0, 8)
     .map(
-      ({ sale, date, revenue }) => `
+      ({ sale, date, orderRevenue }) => `
         <tr>
           <td>${formatDate(date)}</td>
           <td>${escapeHtml(sale.customer || "Umum")}</td>
           <td>${escapeHtml(sale.id || "-")}</td>
-          <td>${formatCurrency(revenue)}</td>
+          <td>${escapeHtml(sale.paymentStatus || "Lunas")}</td>
+          <td>${formatCurrency(orderRevenue)}</td>
         </tr>
       `
     )
     .join("");
 
-  salesHistoryBody.innerHTML = rows || '<tr><td colspan="4" class="empty-state">Tidak ada transaksi untuk filter ini.</td></tr>';
+  salesHistoryBody.innerHTML = rows || '<tr><td colspan="5" class="empty-state">Tidak ada transaksi untuk filter ini.</td></tr>';
 }
 
 function renderMonthlySales(reportRows) {
   const monthlySales = new Map();
 
   reportRows.forEach((row) => {
+    if (!row.isPaid) return;
     const period = row.date.slice(0, 7);
     const summary = monthlySales.get(period) || {
       count: 0,
@@ -573,24 +591,35 @@ function formatNumber(value) {
 
 function renderReportDashboard() {
   const { rows, error } = getFilteredReportSales();
-  const revenue = rows.reduce((sum, row) => sum + row.revenue, 0);
-  const hasMissingCost = rows.some((row) => row.hasMissingCost);
-  const cost = hasMissingCost ? null : rows.reduce((sum, row) => sum + row.cost, 0);
+  const paidRows = rows.filter((row) => row.isPaid);
+  const pendingRows = rows.filter((row) => !row.isPaid);
+  const revenue = paidRows.reduce((sum, row) => sum + row.revenue, 0);
+  const hasMissingCost = paidRows.some((row) => row.hasMissingCost);
+  const cost = hasMissingCost ? null : paidRows.reduce((sum, row) => sum + row.cost, 0);
   const profit = cost === null ? null : revenue - cost;
   const margin = profit === null || revenue === 0 ? null : (profit / revenue) * 100;
-  const units = rows.reduce((sum, row) => sum + row.units, 0);
+  const units = paidRows.reduce((sum, row) => sum + row.units, 0);
 
   reportRevenueValue.textContent = formatCurrency(revenue);
   reportCostValue.textContent = cost === null ? "HPP belum lengkap" : formatCurrency(cost);
   reportProfitValue.textContent = profit === null ? "HPP belum lengkap" : formatCurrency(profit);
   reportMarginValue.textContent = margin === null ? "-" : `${formatNumber(margin)}%`;
   reportUnitsValue.textContent = `${units} pcs`;
-  reportTransactionsValue.textContent = String(rows.length);
+  reportTransactionsValue.textContent = String(paidRows.length);
+  reportPendingOrdersValue.textContent = String(pendingRows.length);
+  reportPendingOrdersAmount.textContent = formatCurrency(
+    pendingRows.reduce((sum, row) => sum + row.orderRevenue, 0),
+  );
 
-  reportFilterMessage.textContent = error || (hasMissingCost
-    ? "Lengkapi Harga Pokok (HPP) obat agar laba dan margin dapat dihitung."
-    : "");
-  reportFilterMessage.classList.toggle("error", Boolean(error));
+  const messages = [
+    error,
+    adminReportsError,
+    adminReportsWarning,
+    pendingRows.length ? `${pendingRows.length} pesanan belum lunas; omzet hanya menghitung transaksi lunas.` : "",
+    hasMissingCost ? "Lengkapi Harga Pokok (HPP) obat agar laba dan margin dapat dihitung." : "",
+  ].filter(Boolean);
+  reportFilterMessage.textContent = messages.join(" ");
+  reportFilterMessage.classList.toggle("error", Boolean(error || adminReportsError));
 
   renderMonthlySales(rows);
   renderSalesHistory(rows);
@@ -650,6 +679,7 @@ function exportReportToExcel() {
     "Tanggal",
     "ID Transaksi",
     "Pelanggan",
+    "Status Pembayaran",
     "Kategori",
     "Nama Obat",
     "Jumlah",
@@ -658,18 +688,19 @@ function exportReportToExcel() {
     "Laba Kotor",
   ]];
 
-  rows.forEach(({ sale, date, items }) => {
+  rows.forEach(({ sale, date, items, isPaid }) => {
     items.forEach((item) => {
       csvRows.push([
         date,
         sale.id || "",
         sale.customer || "Umum",
+        sale.paymentStatus || "Lunas",
         item.category,
         item.name,
         item.quantity,
-        item.revenue,
-        item.cost ?? "",
-        item.cost === null ? "" : item.revenue - item.cost,
+        isPaid ? item.revenue : "",
+        isPaid ? item.cost ?? "" : "",
+        !isPaid || item.cost === null ? "" : item.revenue - item.cost,
       ]);
     });
   });
@@ -699,7 +730,7 @@ function getCustomerFilteredProducts() {
 
 function getExpiryStatus(dateString) {
   if (!dateString) {
-    return { level: "normal", label: "Expired: -" };
+    return { level: "normal", label: "Expired: -", daysLeft: null };
   }
 
   const today = new Date();
@@ -707,18 +738,30 @@ function getExpiryStatus(dateString) {
   const expiryDate = new Date(`${dateString}T00:00:00`);
 
   if (Number.isNaN(expiryDate.getTime())) {
-    return { level: "normal", label: "Expired: -" };
+    return { level: "normal", label: "Expired: -", daysLeft: null };
   }
 
   const daysLeft = Math.ceil((expiryDate - today) / (1000 * 60 * 60 * 24));
   if (daysLeft < 0) {
-    return { level: "expired", label: `Expired: ${formatDate(dateString)}` };
+    return { level: "expired", label: `Expired: ${formatDate(dateString)}`, daysLeft };
   }
   if (daysLeft <= 30) {
-    return { level: "warning", label: `Expired: ${formatDate(dateString)}` };
+    return { level: "warning", label: `Expired: ${formatDate(dateString)}`, daysLeft };
   }
 
-  return { level: "normal", label: `Expired: ${formatDate(dateString)}` };
+  return { level: "normal", label: `Expired: ${formatDate(dateString)}`, daysLeft };
+}
+
+function getExpiringCustomerMedicines() {
+  return medicines
+    .map((medicine) => ({ medicine, expiryStatus: getExpiryStatus(medicine.expiry) }))
+    .filter(({ medicine, expiryStatus }) =>
+      Number(medicine.stock || 0) > 0 && expiryStatus.level === "warning",
+    )
+    .sort((first, second) =>
+      first.expiryStatus.daysLeft - second.expiryStatus.daysLeft
+      || first.medicine.name.localeCompare(second.medicine.name),
+    );
 }
 
 function renderCustomerProducts() {
@@ -743,6 +786,36 @@ function renderCustomerProducts() {
             <button class="primary-btn product-btn" data-customer-product="${item.id}" ${disabled} type="button">${inCartQty ? `Tambah (${inCartQty})` : "Tambah"}</button>
           </div>
         </article>
+      `;
+    })
+    .join("");
+}
+
+function renderExpiringCustomerProducts() {
+  if (!customerExpiringTableBody) return;
+
+  const items = getExpiringCustomerMedicines();
+  if (!items.length) {
+    customerExpiringTableBody.innerHTML = '<tr><td colspan="7" class="empty-state">Tidak ada obat yang akan kedaluwarsa dalam 30 hari ke depan.</td></tr>';
+    return;
+  }
+
+  customerExpiringTableBody.innerHTML = items
+    .map(({ medicine, expiryStatus }) => {
+      const inCartQty = customerCart.find((entry) => entry.id === medicine.id)?.qty || 0;
+      const expiryLabel = expiryStatus.daysLeft === 0
+        ? "Kedaluwarsa hari ini"
+        : `${expiryStatus.daysLeft} hari lagi`;
+      return `
+        <tr class="customer-expiring-row">
+          <td><strong>${escapeHtml(medicine.name)}</strong></td>
+          <td>${escapeHtml(medicine.category)}</td>
+          <td>${escapeHtml(formatDate(medicine.expiry))}</td>
+          <td><span class="customer-expiry-soon">${escapeHtml(expiryLabel)}</span></td>
+          <td>${Number(medicine.stock)} pcs</td>
+          <td>${formatCurrency(medicine.price)}</td>
+          <td><button class="primary-btn product-btn" data-customer-product="${medicine.id}" type="button">${inCartQty ? `Tambah (${inCartQty})` : "Tambah"}</button></td>
+        </tr>
       `;
     })
     .join("");
@@ -823,6 +896,30 @@ function mapOrderToReceipt(order) {
     status: paymentStatus,
     paymentStatus,
     deliveryStatus: order.delivery_status,
+  };
+}
+
+function mapOrderToReportSale(order) {
+  const paymentStatus = order.payment_status === "paid"
+    ? "Lunas"
+    : order.payment_status === "reported_paid"
+      ? "Menunggu Konfirmasi"
+      : "Menunggu Pembayaran";
+
+  return {
+    id: order.order_code,
+    date: String(order.created_at || "").slice(0, 10),
+    customer: order.customer_name + (order.customer_phone ? ` (${order.customer_phone})` : ""),
+    isPaid: order.payment_status === "paid",
+    paymentStatus,
+    items: (Array.isArray(order.items) ? order.items : []).map((item) => ({
+      name: item.medicine_name,
+      category: item.medicine_category || "",
+      qty: Number(item.quantity),
+      unitPrice: Number(item.unit_price),
+      unitCost: Number(item.unit_cost),
+      subtotal: Number(item.line_total),
+    })),
   };
 }
 
@@ -1008,6 +1105,30 @@ async function loadAdminPayments() {
   }
 }
 
+async function loadAdminReports() {
+  if (currentRole !== "admin") return;
+  if (refreshReportBtn) refreshReportBtn.disabled = true;
+  adminReportsError = "";
+  adminReportsWarning = "";
+  reportFilterMessage.textContent = "Memuat laporan pembelian customer...";
+  reportFilterMessage.classList.remove("error");
+
+  try {
+    const result = await apiRequest("/api/admin/reports");
+    if (!Array.isArray(result.orders)) throw new Error("Data laporan dari server tidak valid.");
+    customerReportOrders = result.orders.map(mapOrderToReportSale);
+    if (result.categorySnapshot === false) {
+      adminReportsWarning = "Skema Supabase belum diperbarui; kategori memakai data obat saat ini. Jalankan ulang schema.sql agar kategori historis akurat.";
+    }
+  } catch (error) {
+    console.error("Could not load admin reports:", error);
+    adminReportsError = error.message || "Laporan pembelian customer tidak dapat dimuat.";
+  } finally {
+    if (refreshReportBtn) refreshReportBtn.disabled = false;
+    renderReportDashboard();
+  }
+}
+
 async function confirmAdminPayment(orderId) {
   try {
     await apiRequest("/api/admin/payments", {
@@ -1015,6 +1136,7 @@ async function confirmAdminPayment(orderId) {
       body: { orderId },
     });
     await loadAdminPayments();
+    await loadAdminReports();
   } catch (error) {
     console.error("Could not confirm payment:", error);
     if (adminPaymentsMessage) adminPaymentsMessage.textContent = error.message || "Pembayaran tidak dapat dikonfirmasi.";
@@ -1041,6 +1163,7 @@ function addCustomerCartItem(medicineId) {
   }
 
   renderCustomerProducts();
+  renderExpiringCustomerProducts();
   renderCustomerCart();
 }
 
@@ -1056,6 +1179,7 @@ function updateCustomerCartItem(medicineId, delta) {
   }
 
   renderCustomerProducts();
+  renderExpiringCustomerProducts();
   renderCustomerCart();
 }
 
@@ -1663,7 +1787,10 @@ async function openAppForRole(role) {
     void loadCustomerWelcome();
     await loadCustomerPayments();
   }
-  if (role === "admin") await loadAdminPayments();
+  if (role === "admin") {
+    await loadAdminPayments();
+    if (currentAdminView === "reports") await loadAdminReports();
+  }
 }
 
 async function handleLoginSubmit(event) {
@@ -1836,7 +1963,10 @@ async function restoreAuthSession() {
       void loadCustomerWelcome();
       await loadCustomerPayments();
     }
-    if (role === "admin") await loadAdminPayments();
+    if (role === "admin") {
+      await loadAdminPayments();
+      if (currentAdminView === "reports") await loadAdminReports();
+    }
   } catch (error) {
     if (error.status !== 401) {
       console.error("Could not restore session:", error);
@@ -2296,6 +2426,7 @@ function renderAll() {
   renderSaleOptions();
   renderAdminCart();
   renderCustomerProducts();
+  renderExpiringCustomerProducts();
   renderCustomerCart();
   renderCustomerPurchaseHistory();
   renderCustomerPayments();
@@ -2315,6 +2446,7 @@ reportPeriodButtons.forEach((button) => {
 });
 
 reportCategoryFilter.addEventListener("change", renderReportDashboard);
+refreshReportBtn.addEventListener("click", () => void loadAdminReports());
 resetReportFiltersBtn.addEventListener("click", () => {
   reportCategoryFilter.value = "all";
   applyReportPeriod("all");
@@ -2329,6 +2461,7 @@ navButtons.forEach((button) => {
   closeMobileSidebar();
     if (button.dataset.view === "payments") void loadCustomerPayments();
     if (button.dataset.view === "admin-payments") void loadAdminPayments();
+    if (button.dataset.view === "reports" && currentRole === "admin") void loadAdminReports();
   });
 });
 
@@ -2418,11 +2551,14 @@ medicineTableBody.addEventListener("click", handleTableClick);
 inventoryTableBody.addEventListener("click", handleTableClick);
 searchInput.addEventListener("input", renderInventoryTable);
 customerSearch.addEventListener("input", renderCustomerProducts);
-customerProductList.addEventListener("click", (event) => {
+function handleCustomerProductClick(event) {
   const btn = event.target.closest("[data-customer-product]");
   if (!btn) return;
   addCustomerCartItem(btn.dataset.customerProduct);
-});
+}
+
+customerProductList.addEventListener("click", handleCustomerProductClick);
+customerExpiringTableBody.addEventListener("click", handleCustomerProductClick);
 
 const salesProductList = document.getElementById("salesProductList");
 if (salesProductList) {

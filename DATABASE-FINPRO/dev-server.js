@@ -1,6 +1,7 @@
 import { createServer as createHttpServer } from "node:http";
 import { loadEnv, createServer as createViteServer } from "vite";
 import adminPayments from "./api/admin/payments.js";
+import adminReports from "./api/admin/reports.js";
 import adminStock from "./api/admin/stock.js";
 import auth from "./api/auth.js";
 import checkout from "./api/customer/checkout.js";
@@ -11,6 +12,7 @@ import profile from "./api/profile.js";
 
 const apiRoutes = new Map([
   ["/api/admin/payments", adminPayments],
+  ["/api/admin/reports", adminReports],
   ["/api/admin/stock", adminStock],
   ["/api/auth", auth],
   ["/api/customer/checkout", checkout],

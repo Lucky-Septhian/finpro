@@ -102,12 +102,22 @@ CREATE TABLE IF NOT EXISTS public.customer_order_items (
   order_id UUID NOT NULL REFERENCES public.customer_orders(id) ON DELETE CASCADE,
   medicine_id BIGINT REFERENCES public.medicines(id) ON DELETE SET NULL,
   medicine_name TEXT NOT NULL,
+  medicine_category TEXT,
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   unit_price NUMERIC(12,2) NOT NULL CHECK (unit_price >= 0),
   unit_cost NUMERIC(12,2) NOT NULL CHECK (unit_cost >= 0),
   expiry_date DATE NOT NULL,
   line_total NUMERIC(12,2) NOT NULL CHECK (line_total = quantity * unit_price)
 );
+
+ALTER TABLE public.customer_order_items
+  ADD COLUMN IF NOT EXISTS medicine_category TEXT;
+
+UPDATE public.customer_order_items AS item
+  SET medicine_category = medicine.category
+  FROM public.medicines AS medicine
+  WHERE item.medicine_id = medicine.id
+    AND item.medicine_category IS NULL;
 
 CREATE INDEX IF NOT EXISTS customer_orders_payment_status_created_idx
   ON public.customer_orders (payment_status, created_at DESC);
@@ -222,6 +232,7 @@ BEGIN
     v_lines := v_lines || jsonb_build_array(jsonb_build_object(
       'medicine_id', v_medicine.id,
       'medicine_name', v_medicine.name,
+      'medicine_category', v_medicine.category,
       'quantity', v_quantity,
       'unit_price', v_medicine.sale_price,
       'unit_cost', v_medicine.cost_price,
@@ -247,12 +258,14 @@ BEGIN
   FOR v_line IN SELECT value FROM jsonb_array_elements(v_lines)
   LOOP
     INSERT INTO public.customer_order_items (
-      order_id, medicine_id, medicine_name, quantity, unit_price, unit_cost, expiry_date, line_total
+      order_id, medicine_id, medicine_name, medicine_category, quantity,
+      unit_price, unit_cost, expiry_date, line_total
     )
     VALUES (
       v_order_id,
       (v_line->>'medicine_id')::BIGINT,
       v_line->>'medicine_name',
+      v_line->>'medicine_category',
       (v_line->>'quantity')::INTEGER,
       (v_line->>'unit_price')::NUMERIC,
       (v_line->>'unit_cost')::NUMERIC,
