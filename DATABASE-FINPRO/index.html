@@ -918,6 +918,42 @@
       </div>
     </div>
 
+    <div class="modal hidden" id="helpModal" aria-hidden="true">
+      <div class="modal-backdrop" data-close-help="true"></div>
+      <div class="modal-dialog help-dialog" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
+        <div class="modal-header">
+          <div>
+            <p class="section-label">Panduan</p>
+            <h3 id="helpModalTitle">Pusat Bantuan</h3>
+          </div>
+          <button class="icon-btn close-icon-btn" id="closeHelpBtn" type="button" aria-label="Tutup"></button>
+        </div>
+
+        <div class="help-content hidden" data-help-role="admin">
+          <p>Gunakan menu di sidebar untuk mengelola apotek:</p>
+          <ul>
+            <li><strong>Dashboard:</strong> lihat ringkasan stok dan aktivitas.</li>
+            <li><strong>Inventory:</strong> cari, urutkan, edit, hapus obat, atau lakukan restok.</li>
+            <li><strong>Pembayaran:</strong> periksa pembayaran pesanan customer.</li>
+            <li><strong>Reports:</strong> lihat ringkasan transaksi dan laporan.</li>
+          </ul>
+        </div>
+
+        <div class="help-content hidden" data-help-role="customer">
+          <p>Gunakan menu di sidebar untuk berbelanja dan memeriksa pesanan:</p>
+          <ul>
+            <li><strong>Belanja:</strong> cari obat, masukkan ke keranjang, lalu checkout.</li>
+            <li><strong>Riwayat Pembelian:</strong> lihat pesanan yang pernah dibuat.</li>
+            <li><strong>Pembayaran Belum Lunas:</strong> laporkan pembayaran pesanan.</li>
+          </ul>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="primary-btn" id="closeHelpActionBtn">Mengerti</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="script.js"></script>
   </body>
 </html>

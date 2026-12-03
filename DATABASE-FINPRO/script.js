@@ -161,6 +161,9 @@ const profileMessage = document.getElementById("profileMessage");
 const saveProfileBtn = document.getElementById("saveProfileBtn");
 const closeProfileBtn = document.getElementById("closeProfileBtn");
 const cancelProfileBtn = document.getElementById("cancelProfileBtn");
+const helpModal = document.getElementById("helpModal");
+const closeHelpBtn = document.getElementById("closeHelpBtn");
+const closeHelpActionBtn = document.getElementById("closeHelpActionBtn");
 const receiptModal = document.getElementById("receiptModal");
 const receiptModalContent = document.getElementById("receiptModalContent");
 const closeReceiptBtn = document.getElementById("closeReceiptBtn");
@@ -2024,6 +2027,21 @@ function closeProfileModal() {
   profileModal.setAttribute("aria-hidden", "true");
 }
 
+function openHelpModal() {
+  helpModal.querySelectorAll("[data-help-role]").forEach((section) => {
+    section.classList.toggle("hidden", section.dataset.helpRole !== currentRole);
+  });
+  helpModal.classList.remove("hidden");
+  helpModal.setAttribute("aria-hidden", "false");
+  closeHelpActionBtn.focus();
+}
+
+function closeHelpModal() {
+  helpModal.classList.add("hidden");
+  helpModal.setAttribute("aria-hidden", "true");
+  if (settingsToggleBtn) settingsToggleBtn.focus();
+}
+
 async function openProfileModal() {
   profileForm.reset();
   setProfileMessage("Memuat profil...");
@@ -2593,6 +2611,7 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
     closeMobileSidebar();
     closeCustomerCart();
+    if (!helpModal.classList.contains("hidden")) closeHelpModal();
   }
 });
 
@@ -2620,7 +2639,7 @@ if (settingsMenu) {
     }
 
     if (action === "help") {
-      alert("Bantuan: gunakan menu navigasi untuk mengelola obat, transaksi, dan riwayat pembelian.");
+      openHelpModal();
     }
   });
 }
@@ -2813,6 +2832,11 @@ cancelProfileBtn.addEventListener("click", closeProfileModal);
 profileModal.addEventListener("click", (event) => {
   if (event.target.dataset.closeProfile === "true") closeProfileModal();
 });
+helpModal.addEventListener("click", (event) => {
+  if (event.target.dataset.closeHelp === "true") closeHelpModal();
+});
+closeHelpBtn.addEventListener("click", closeHelpModal);
+closeHelpActionBtn.addEventListener("click", closeHelpModal);
 printReceiptBtn.addEventListener("click", () => {
   window.print();
 });

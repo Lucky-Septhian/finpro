@@ -1981,6 +1981,24 @@ tbody tr:hover {
   z-index: 1;
 }
 
+.help-dialog {
+  width: min(540px, calc(100% - 28px));
+}
+
+.help-content {
+  color: var(--text);
+  line-height: 1.6;
+}
+
+.help-content ul {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+
+.help-content li + li {
+  margin-top: 8px;
+}
+
 .payment-message:empty {
   display: none;
 }
