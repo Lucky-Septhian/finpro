@@ -979,6 +979,24 @@
       </div>
     </div>
 
+    <div class="modal hidden notification-modal" id="notificationModal" aria-hidden="true">
+      <div class="modal-backdrop" data-close-notification="true"></div>
+      <div class="modal-dialog notification-dialog" role="alertdialog" aria-modal="true" aria-labelledby="notificationTitle" aria-describedby="notificationMessage">
+        <div class="modal-header">
+          <div>
+            <p class="section-label">Notifikasi</p>
+            <h3 id="notificationTitle">Pemberitahuan</h3>
+          </div>
+          <button class="icon-btn close-icon-btn" id="closeNotificationBtn" type="button" aria-label="Tutup"></button>
+        </div>
+        <p id="notificationMessage" class="notification-message" aria-live="assertive"></p>
+        <div class="form-actions">
+          <button id="cancelNotificationBtn" class="secondary-btn" type="button" hidden>Batal</button>
+          <button id="confirmNotificationBtn" class="primary-btn" type="button">Mengerti</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="script.js"></script>
   </body>
 </html>

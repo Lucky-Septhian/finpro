@@ -175,6 +175,12 @@ const cancelProfileBtn = document.getElementById("cancelProfileBtn");
 const helpModal = document.getElementById("helpModal");
 const closeHelpBtn = document.getElementById("closeHelpBtn");
 const closeHelpActionBtn = document.getElementById("closeHelpActionBtn");
+const notificationModal = document.getElementById("notificationModal");
+const notificationTitle = document.getElementById("notificationTitle");
+const notificationMessage = document.getElementById("notificationMessage");
+const confirmNotificationBtn = document.getElementById("confirmNotificationBtn");
+const cancelNotificationBtn = document.getElementById("cancelNotificationBtn");
+const closeNotificationBtn = document.getElementById("closeNotificationBtn");
 const receiptModal = document.getElementById("receiptModal");
 const receiptModalContent = document.getElementById("receiptModalContent");
 const closeReceiptBtn = document.getElementById("closeReceiptBtn");
@@ -242,6 +248,9 @@ let inventoryLogs = loadState(STORAGE_KEYS.logs, seedLogs);
 let currentReceipt = transactions[0] || null;
 let customerCart = [];
 let adminCart = [];
+const notificationQueue = [];
+let activeNotificationResolve = null;
+let notificationReturnFocus = null;
 let currentAdminView = "dashboard";
 let currentRole = "admin";
 let selectedReportPeriod = "all";
@@ -1323,14 +1332,14 @@ function addCustomerCartItem(medicineId) {
   const medicine = medicines.find((item) => item.id === Number(medicineId));
   if (!medicine) return;
   if (Number(medicine.stock || 0) <= 0) {
-    alert("Stok obat sudah habis.");
+    showAppNotification("Stok obat sudah habis.");
     return;
   }
 
   const existing = customerCart.find((item) => item.id === medicine.id);
   if (existing) {
     if (existing.qty >= Number(medicine.stock || 0)) {
-      alert(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
+      showAppNotification(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
       return;
     }
     existing.qty += 1;
@@ -1624,7 +1633,7 @@ function scheduleAddressSuggestions() {
 
 function openCheckoutModal() {
   if (!customerCart.length) {
-    alert("Keranjang masih kosong.");
+    showAppNotification("Keranjang masih kosong.");
     return;
   }
 
@@ -1648,7 +1657,7 @@ function closeCheckoutModal() {
 
 function handleCustomerCheckout() {
   if (!customerCart.length) {
-    alert("Keranjang masih kosong.");
+    showAppNotification("Keranjang masih kosong.");
     return;
   }
 
@@ -1869,12 +1878,12 @@ function addAdminCartItem(medicineId, quantity = 1) {
 
   const requestedQty = Number(quantity) || 1;
   if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
-    alert("Jumlah barang harus lebih dari 0.");
+    showAppNotification("Jumlah barang harus lebih dari 0.");
     return;
   }
 
   if (Number(medicine.stock || 0) <= 0) {
-    alert("Stok obat sudah habis.");
+    showAppNotification("Stok obat sudah habis.");
     return;
   }
 
@@ -1882,7 +1891,7 @@ function addAdminCartItem(medicineId, quantity = 1) {
   const nextQty = (existingItem ? existingItem.qty : 0) + requestedQty;
 
   if (nextQty > Number(medicine.stock || 0)) {
-    alert(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
+    showAppNotification(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
     return;
   }
 
@@ -1913,7 +1922,7 @@ function updateAdminCartItem(medicineId, delta) {
   }
 
   if (medicine && nextQty > Number(medicine.stock || 0)) {
-    alert(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
+    showAppNotification(`Stok untuk ${medicine.name} hanya tersisa ${medicine.stock}.`);
     return;
   }
 
@@ -2181,6 +2190,58 @@ function closeHelpModal() {
   if (settingsToggleBtn) settingsToggleBtn.focus();
 }
 
+function showNextNotification() {
+  const notification = notificationQueue.shift();
+  if (!notification) return;
+
+  activeNotificationResolve = notification.resolve;
+  notificationTitle.textContent = notification.title;
+  notificationMessage.textContent = notification.message;
+  cancelNotificationBtn.hidden = !notification.confirmation;
+  confirmNotificationBtn.textContent = notification.confirmLabel;
+  notificationModal.classList.remove("hidden");
+  notificationModal.setAttribute("aria-hidden", "false");
+  (notification.confirmation ? cancelNotificationBtn : confirmNotificationBtn).focus();
+}
+
+function queueNotification(message, { title = "Pemberitahuan", confirmation = false, confirmLabel = "Mengerti" } = {}) {
+  return new Promise((resolve) => {
+    if (notificationModal.classList.contains("hidden") && notificationQueue.length === 0) {
+      notificationReturnFocus = document.activeElement;
+    }
+    notificationQueue.push({ message, title, confirmation, confirmLabel, resolve });
+    if (notificationModal.classList.contains("hidden")) showNextNotification();
+  });
+}
+
+function closeNotificationModal(result = false) {
+  if (notificationModal.classList.contains("hidden")) return;
+  notificationModal.classList.add("hidden");
+  notificationModal.setAttribute("aria-hidden", "true");
+
+  const resolve = activeNotificationResolve;
+  activeNotificationResolve = null;
+  if (resolve) resolve(result);
+
+  if (notificationQueue.length) {
+    showNextNotification();
+    return;
+  }
+
+  if (notificationReturnFocus && notificationReturnFocus.isConnected && typeof notificationReturnFocus.focus === "function") {
+    notificationReturnFocus.focus();
+  }
+  notificationReturnFocus = null;
+}
+
+function showAppNotification(message, title = "Pemberitahuan") {
+  void queueNotification(message, { title });
+}
+
+function showAppConfirmation(message, confirmLabel = "Ya") {
+  return queueNotification(message, { title: "Konfirmasi", confirmation: true, confirmLabel });
+}
+
 async function openProfileModal() {
   profileForm.reset();
   setProfileMessage("Memuat profil...");
@@ -2392,7 +2453,7 @@ async function handleSaveMedicine(event) {
 
   if (!payload.name || !payload.entryDate || !payload.expiry) return;
   if (!hasValidCost(formFields.costPrice.value)) {
-    alert("Harga Pokok (HPP) wajib diisi untuk menghitung laba.");
+    showAppNotification("Harga Pokok (HPP) wajib diisi untuk menghitung laba.");
     return;
   }
 
@@ -2401,7 +2462,7 @@ async function handleSaveMedicine(event) {
   const expiryDate = new Date(`${payload.expiry}T00:00:00`);
   if (!Number.isNaN(expiryDate.getTime()) && expiryDate < today) {
     setExpiryWarningMessage(payload.expiry);
-    alert("Tanggal expired sudah lewat. Mohon periksa kembali tanggal kadaluarsa obat.");
+    showAppNotification("Tanggal expired sudah lewat. Mohon periksa kembali tanggal kadaluarsa obat.");
     return;
   }
 
@@ -2417,7 +2478,7 @@ async function handleSaveMedicine(event) {
     payload = mapMedicineFromApi(result.medicine);
   } catch (error) {
     console.error("Could not save medicine:", error);
-    alert(error.message || "Obat tidak dapat disimpan.");
+    showAppNotification(error.message || "Obat tidak dapat disimpan.", "Gagal menyimpan obat");
     return;
   }
 
@@ -2454,13 +2515,13 @@ async function handleRestockSubmit(event) {
 
   const medicine = medicines.find((item) => item.id === Number(restockMedicineSelect.value));
   if (!medicine) {
-    alert("Pilih obat yang akan direstok.");
+    showAppNotification("Pilih obat yang akan direstok.");
     return;
   }
 
   const qty = Number(restockQuantity.value);
   if (!Number.isSafeInteger(qty) || qty <= 0) {
-    alert("Jumlah restok harus berupa bilangan bulat lebih dari 0.");
+    showAppNotification("Jumlah restok harus berupa bilangan bulat lebih dari 0.");
     return;
   }
 
@@ -2468,7 +2529,7 @@ async function handleRestockSubmit(event) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   if (!restockExpiryDate.value || Number.isNaN(expiryDate.getTime()) || expiryDate < today) {
-    alert("Tanggal expired baru wajib valid dan tidak boleh sudah lewat.");
+    showAppNotification("Tanggal expired baru wajib valid dan tidak boleh sudah lewat.");
     return;
   }
 
@@ -2482,7 +2543,7 @@ async function handleRestockSubmit(event) {
     medicines = medicines.map((item) => item.id === medicine.id ? updated : item);
   } catch (error) {
     console.error("Could not restock medicine:", error);
-    alert(error.message || "Stok tidak dapat diperbarui.");
+    showAppNotification(error.message || "Stok tidak dapat diperbarui.", "Restok gagal");
     return;
   }
 
@@ -2498,7 +2559,7 @@ async function handleSaleSubmit(event) {
   event.preventDefault();
 
   if (!medicines.length) {
-    alert("Belum ada obat di inventory.");
+    showAppNotification("Belum ada obat di inventory.");
     return;
   }
 
@@ -2517,7 +2578,7 @@ async function handleSaleSubmit(event) {
       }))
     : (() => {
         if (!saleMedicineSelect || !saleQuantity) {
-          alert("Tambah obat terlebih dahulu dari katalog di sebelah kiri.");
+          showAppNotification("Tambah obat terlebih dahulu dari katalog di sebelah kiri.");
           return [];
         }
 
@@ -2526,26 +2587,28 @@ async function handleSaleSubmit(event) {
         const qty = Number(saleQuantity.value);
 
         if (!medicine) {
-          alert("Obat tidak ditemukan.");
+          showAppNotification("Obat tidak ditemukan.");
           return [];
         }
 
         if (!Number.isSafeInteger(qty) || qty <= 0) {
-          alert("Jumlah harus berupa bilangan bulat lebih dari 0.");
+          showAppNotification("Jumlah harus berupa bilangan bulat lebih dari 0.");
           return [];
         }
 
         if (qty > medicine.stock) {
-          alert(`Stok tidak cukup. Sisa stok: ${medicine.stock}`);
+          showAppNotification(`Stok tidak cukup. Sisa stok: ${medicine.stock}`);
           return [];
         }
 
         return [{ id: medicine.id, name: medicine.name, qty, price: medicine.price, expiry: medicine.expiry }];
       })();
 
+  if (!saleEntries.length) return;
+
   const validEntries = saleEntries.filter((entry) => entry && Number(entry.qty) > 0);
   if (!validEntries.length) {
-    alert("Keranjang transaksi masih kosong.");
+    showAppNotification("Keranjang transaksi masih kosong.");
     return;
   }
 
@@ -2555,7 +2618,7 @@ async function handleSaleSubmit(event) {
   });
 
   if (invalidStock) {
-    alert(`Stok tidak cukup untuk ${invalidStock.name}.`);
+    showAppNotification(`Stok tidak cukup untuk ${invalidStock.name}.`);
     return;
   }
 
@@ -2570,7 +2633,7 @@ async function handleSaleSubmit(event) {
     medicines = medicines.map((item) => updatedMedicines.find((updated) => updated.id === item.id) || item);
   } catch (error) {
     console.error("Could not update stock for sale:", error);
-    alert(error.message || "Penjualan tidak dapat diproses.");
+    showAppNotification(error.message || "Penjualan tidak dapat diproses.", "Penjualan gagal");
     return;
   }
 
@@ -2650,14 +2713,14 @@ async function handleTableClick(event) {
   }
 
   if (actionEl.dataset.action === "delete") {
-    const confirmed = window.confirm(`Hapus ${medicine.name} dari inventaris?`);
+    const confirmed = await showAppConfirmation(`Hapus ${medicine.name} dari inventaris?`, "Hapus");
     if (!confirmed) return;
 
     try {
       await apiRequest(`/api/medicines?id=${encodeURIComponent(id)}`, { method: "DELETE" });
     } catch (error) {
       console.error("Could not remove medicine:", error);
-      alert(error.message || "Obat tidak dapat dihapus.");
+      showAppNotification(error.message || "Obat tidak dapat dihapus.", "Gagal menghapus obat");
       return;
     }
 
@@ -2752,6 +2815,11 @@ window.addEventListener("resize", () => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
+    if (!notificationModal.classList.contains("hidden")) {
+      event.preventDefault();
+      closeNotificationModal(false);
+      return;
+    }
     closeMobileSidebar();
     closeCustomerCart();
     if (!helpModal.classList.contains("hidden")) closeHelpModal();
@@ -2776,7 +2844,7 @@ if (settingsMenu) {
       if (currentRole === "customer") {
         void openProfileModal();
       } else {
-        alert("Edit profil hanya tersedia untuk akun customer.");
+        showAppNotification("Edit profil hanya tersedia untuk akun customer.");
       }
       return;
     }
@@ -2998,6 +3066,12 @@ helpModal.addEventListener("click", (event) => {
 });
 closeHelpBtn.addEventListener("click", closeHelpModal);
 closeHelpActionBtn.addEventListener("click", closeHelpModal);
+notificationModal.addEventListener("click", (event) => {
+  if (event.target.dataset.closeNotification === "true") closeNotificationModal(false);
+});
+confirmNotificationBtn.addEventListener("click", () => closeNotificationModal(true));
+cancelNotificationBtn.addEventListener("click", () => closeNotificationModal(false));
+closeNotificationBtn.addEventListener("click", () => closeNotificationModal(false));
 printReceiptBtn.addEventListener("click", () => {
   window.print();
 });
