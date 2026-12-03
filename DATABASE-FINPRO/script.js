@@ -1970,7 +1970,7 @@ function showView(viewName) {
     ? (["history", "payments"].includes(viewName) ? viewName : "customer")
     : viewName;
   if (currentRole !== "customer") currentAdminView = activeView;
-  const activeNavView = ["inventory-medicine-form", "inventory-restock", "inventory-sale"].includes(activeView)
+  const activeNavView = ["inventory-medicine-form", "inventory-restock"].includes(activeView)
     ? "inventory"
     : activeView;
 
