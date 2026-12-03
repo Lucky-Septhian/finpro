@@ -180,6 +180,22 @@ button {
   color: var(--red);
 }
 
+.auth-switch {
+  display: block;
+  margin: 14px auto 0;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: #168d89;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-switch:hover {
+  text-decoration: underline;
+}
+
 .app-shell {
   display: flex;
   width: 100%;

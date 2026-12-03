@@ -12,21 +12,22 @@ The schema creates the medicine catalog, customer orders and order items, plus P
 
 ## Local development
 
-1. Copy `.env.example` to `.env.local` and set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and strong, private account usernames and passwords.
+1. Copy `.env.example` to `.env.local` and set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and a strong admin username and password.
 2. Run `npm install`.
 3. Run `npm run dev`. The local server starts Vite and routes `/api/*` requests through the same function handlers used on Vercel. Use `npm run dev:vite` only for frontend-only work; API calls will not work in that mode.
 
 Never commit `.env` or expose the Supabase service-role key in browser code or a `VITE_*` variable. The service-role key bypasses Row Level Security and is used only by Vercel Functions.
+Customers can register with their name, email, and password from the login screen. Supabase Auth manages customer credentials; if email confirmation is enabled in Supabase, customers must verify their email before logging in. New accounts are always assigned the `customer` role.
 
 ## Vercel deployment
 
 1. Import the repository and set Root Directory to `DATABASE-FINPRO`.
-2. Add every variable from `.env.example` in Vercel's project environment settings. Use a randomly generated `SESSION_SECRET` with at least 32 characters and strong, unique account passwords.
+2. Add every variable from `.env.example` in Vercel's project environment settings. Use a randomly generated `SESSION_SECRET` with at least 32 characters and a strong, unique admin password.
 3. Deploy. The build command is `npm run build`; Vercel detects the `api/` serverless functions automatically.
 4. Check `https://<your-domain>/api/health` to verify the database connection.
 
 Customer checkout creates an unpaid order and reduces stock in one database transaction. The customer can report payment from the “Pembayaran Belum Lunas” page; an admin must confirm it in the “Pembayaran” page. This is manual payment status tracking, not a payment gateway. No account number or QR code is configured.
 
-Authentication currently uses one admin credential and one shared customer credential from environment variables; it does not create individual customer accounts.
+Admin authentication uses the private environment credentials. Customer accounts are individual Supabase Auth users, with their name and customer role stored in `public.profiles`.
 
 Checkout address suggestions use the public Photon API with OpenStreetMap data and require no API key. Partial address searches are sent to Photon; customers can always enter an address manually. The checkout UI links to OpenStreetMap contributor attribution.

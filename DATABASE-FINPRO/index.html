@@ -22,8 +22,8 @@
 
         <form id="loginForm" class="auth-form">
           <label>
-            <span>Username</span>
-            <input id="loginUsername" type="text" placeholder="Masukkan username" autocomplete="username" required />
+            <span>Username admin atau email</span>
+            <input id="loginUsername" type="text" placeholder="Masukkan username atau email" autocomplete="username" required />
           </label>
           <label>
             <span>Password</span>
@@ -32,6 +32,28 @@
           <button type="submit" class="primary-btn full-width">Login</button>
         </form>
 
+        <form id="registerForm" class="auth-form hidden">
+          <label>
+            <span>Nama lengkap</span>
+            <input id="registerFullName" type="text" placeholder="Masukkan nama lengkap" autocomplete="name" maxlength="100" required />
+          </label>
+          <label>
+            <span>Email</span>
+            <input id="registerEmail" type="email" placeholder="nama@email.com" autocomplete="email" required />
+          </label>
+          <label>
+            <span>Password (minimal 8 karakter)</span>
+            <input id="registerPassword" type="password" placeholder="Buat password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <label>
+            <span>Konfirmasi password</span>
+            <input id="registerPasswordConfirm" type="password" placeholder="Ulangi password" autocomplete="new-password" minlength="8" required />
+          </label>
+          <button type="submit" class="primary-btn full-width">Buat akun</button>
+        </form>
+
+        <button id="showRegisterBtn" class="auth-switch" type="button">Belum punya akun? Daftar di sini</button>
+        <button id="showLoginBtn" class="auth-switch hidden" type="button">Sudah punya akun? Login</button>
         <div id="authMessage" class="auth-message" aria-live="polite"></div>
       </div>
     </div>

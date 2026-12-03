@@ -116,8 +116,15 @@ let activeAddressSuggestionIndex = -1;
 const navButtons = document.querySelectorAll(".nav-item");
 const roleButtons = document.querySelectorAll(".role-btn");
 const loginForm = document.getElementById("loginForm");
+const registerForm = document.getElementById("registerForm");
 const loginUsername = document.getElementById("loginUsername");
 const loginPassword = document.getElementById("loginPassword");
+const registerFullName = document.getElementById("registerFullName");
+const registerEmail = document.getElementById("registerEmail");
+const registerPassword = document.getElementById("registerPassword");
+const registerPasswordConfirm = document.getElementById("registerPasswordConfirm");
+const showRegisterBtn = document.getElementById("showRegisterBtn");
+const showLoginBtn = document.getElementById("showLoginBtn");
 const loginScreen = document.getElementById("loginScreen");
 const appShell = document.getElementById("appShell");
 const authMessage = document.getElementById("authMessage");
@@ -1588,6 +1595,30 @@ function setAuthMessage(message, isError = false) {
   authMessage.classList.toggle("error", isError);
 }
 
+function showAuthForm(formName) {
+  const isRegister = formName === "register";
+  loginForm.classList.toggle("hidden", isRegister);
+  registerForm.classList.toggle("hidden", !isRegister);
+  showRegisterBtn.classList.toggle("hidden", isRegister);
+  showLoginBtn.classList.toggle("hidden", !isRegister);
+  setAuthMessage("");
+}
+
+async function openAppForRole(role) {
+  if (!["admin", "customer"].includes(role)) throw new Error("Peran akun tidak valid.");
+
+  await loadMedicinesFromApi();
+  localStorage.removeItem(STORAGE_KEYS.auth);
+  setAuthMessage("");
+  currentRole = role;
+  setRole(role);
+  showView(role === "customer" ? "customer" : currentAdminView);
+  loginScreen.classList.add("hidden");
+  appShell.classList.remove("hidden");
+  if (role === "customer") await loadCustomerPayments();
+  if (role === "admin") await loadAdminPayments();
+}
+
 async function handleLoginSubmit(event) {
   event.preventDefault();
 
@@ -1598,24 +1629,48 @@ async function handleLoginSubmit(event) {
   try {
     const result = await apiRequest("/api/auth", {
       method: "POST",
-      body: { username, password },
+      body: { action: "login", username, password },
     });
-    const role = result.role;
-    if (!["admin", "customer"].includes(role)) throw new Error("Peran akun tidak valid.");
-
-    await loadMedicinesFromApi();
-    localStorage.removeItem(STORAGE_KEYS.auth);
-    setAuthMessage("");
-    currentRole = role;
-    setRole(role);
-    showView(role === "customer" ? "customer" : currentAdminView);
-    loginScreen.classList.add("hidden");
-    appShell.classList.remove("hidden");
-    if (role === "customer") await loadCustomerPayments();
-    if (role === "admin") await loadAdminPayments();
+    await openAppForRole(result.role);
   } catch (error) {
     console.error("Login failed:", error);
     setAuthMessage(error.message || "Login tidak berhasil.", true);
+  }
+}
+
+async function handleRegisterSubmit(event) {
+  event.preventDefault();
+  const email = registerEmail.value.trim();
+  const password = registerPassword.value;
+  if (password !== registerPasswordConfirm.value) {
+    setAuthMessage("Konfirmasi password tidak sama.", true);
+    return;
+  }
+
+  setAuthMessage("Sedang membuat akun...");
+  try {
+    const result = await apiRequest("/api/auth", {
+      method: "POST",
+      body: {
+        action: "register",
+        fullName: registerFullName.value.trim(),
+        email,
+        password,
+      },
+    });
+
+    registerForm.reset();
+    if (result.requiresEmailConfirmation) {
+      showAuthForm("login");
+      setAuthMessage(result.message || "Akun dibuat. Verifikasi email sebelum login.");
+      loginUsername.value = email;
+      return;
+    }
+
+    await openAppForRole(result.role);
+  } catch (error) {
+    console.error("Registration failed:", error);
+    setAuthMessage(error.message || "Pendaftaran tidak berhasil.", true);
   }
 }
 
@@ -1650,6 +1705,7 @@ async function handleLogout() {
   setRole("admin");
   loginScreen.classList.remove("hidden");
   appShell.classList.add("hidden");
+  showAuthForm("login");
   setAuthMessage(logoutFailed
     ? "Sesi lokal ditutup, tetapi server tidak mengonfirmasi logout. Coba lagi atau tutup browser."
     : "Silakan login kembali untuk masuk ke sistem.", logoutFailed);
@@ -2176,6 +2232,11 @@ roleButtons.forEach((button) => {
 loginForm.addEventListener("submit", (event) => {
   void handleLoginSubmit(event);
 });
+registerForm.addEventListener("submit", (event) => {
+  void handleRegisterSubmit(event);
+});
+showRegisterBtn.addEventListener("click", () => showAuthForm("register"));
+showLoginBtn.addEventListener("click", () => showAuthForm("login"));
 if (logoutBtn) {
   logoutBtn.addEventListener("click", handleLogout);
 }
