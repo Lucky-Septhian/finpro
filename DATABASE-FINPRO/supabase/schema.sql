@@ -1,3 +1,7 @@
+-- ============================================================================
+-- BAGIAN 1: SKEMA UTAMA APLIKASI WEB SMART MEDICINE (AUTH, OBAT & PENJUALAN)
+-- ============================================================================
+
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -398,3 +402,298 @@ GRANT EXECUTE ON FUNCTION public.adjust_medicine_stock(JSONB) TO service_role;
 GRANT SELECT, UPDATE ON public.profiles TO service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.medicines, public.customer_orders, public.customer_order_items TO service_role;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO service_role;
+
+-- ============================================================================
+-- BAGIAN 2: SKEMA MANAJEMEN INVENTARIS APOTEK (PEMBELIAN, BATCH & KADALUWARSA)
+-- Sintaks: PostgreSQL | Data uji bersifat dummy | Tanggal acuan: 2026-11-02
+-- ============================================================================
+
+-- ===== DDL =====
+CREATE TABLE kategori_obat (
+    id_kategori   CHAR(4)      NOT NULL,
+    nama_kategori VARCHAR(50)  NOT NULL UNIQUE,
+    keterangan    VARCHAR(100),
+    PRIMARY KEY (id_kategori)
+);
+
+CREATE TABLE pemasok (
+    id_pemasok   CHAR(4)      NOT NULL,
+    nama_pemasok VARCHAR(60)  NOT NULL,
+    no_telepon   VARCHAR(20),
+    alamat       VARCHAR(120),
+    PRIMARY KEY (id_pemasok)
+);
+
+CREATE TABLE pembelian (
+    id_pembelian      CHAR(4)       NOT NULL,
+    id_pemasok        CHAR(4)       NOT NULL,
+    no_faktur         VARCHAR(20)   NOT NULL UNIQUE,
+    tanggal_pembelian DATE          NOT NULL,
+    total_pembelian   NUMERIC(12,2) NOT NULL DEFAULT 0,
+    PRIMARY KEY (id_pembelian),
+    FOREIGN KEY (id_pemasok) REFERENCES pemasok(id_pemasok)
+);
+
+CREATE TABLE detail_pembelian (
+    id_detail_pembelian CHAR(5)       NOT NULL,
+    id_pembelian        CHAR(4)       NOT NULL,
+    medicine_id         BIGINT        NOT NULL,
+    jumlah              INT           NOT NULL CHECK (jumlah > 0),
+    harga_beli          NUMERIC(10,2) NOT NULL CHECK (harga_beli >= 0),
+    PRIMARY KEY (id_detail_pembelian),
+    FOREIGN KEY (id_pembelian) REFERENCES pembelian(id_pembelian),
+    FOREIGN KEY (medicine_id)  REFERENCES medicines(id)
+);
+
+CREATE TABLE batch_obat (
+    id_batch            CHAR(4)     NOT NULL,
+    id_detail_pembelian CHAR(5)     NOT NULL,
+    no_batch            VARCHAR(20) NOT NULL,
+    tanggal_kedaluwarsa DATE        NOT NULL,
+    stok_awal           INT         NOT NULL CHECK (stok_awal > 0),
+    stok_saat_ini       INT         NOT NULL CHECK (stok_saat_ini >= 0),
+    PRIMARY KEY (id_batch),
+    FOREIGN KEY (id_detail_pembelian) REFERENCES detail_pembelian(id_detail_pembelian)
+);
+
+CREATE TABLE penyesuaian_stok (
+    id_penyesuaian CHAR(4)      NOT NULL,
+    id_batch       CHAR(4)      NOT NULL,
+    tanggal        DATE         NOT NULL,
+    jumlah         INT          NOT NULL CHECK (jumlah > 0),
+    alasan         VARCHAR(10)  NOT NULL CHECK (alasan IN ('rusak', 'hilang', 'koreksi')),
+    keterangan     VARCHAR(100),
+    PRIMARY KEY (id_penyesuaian),
+    FOREIGN KEY (id_batch) REFERENCES batch_obat(id_batch)
+);
+
+CREATE TABLE pemusnahan_obat (
+    id_pemusnahan      CHAR(4)      NOT NULL,
+    id_batch           CHAR(4)      NOT NULL,
+    tanggal_pemusnahan DATE         NOT NULL,
+    jumlah             INT          NOT NULL CHECK (jumlah > 0),
+    keterangan         VARCHAR(100),
+    PRIMARY KEY (id_pemusnahan),
+    FOREIGN KEY (id_batch) REFERENCES batch_obat(id_batch)
+);
+
+-- ===== VIEW =====
+CREATE VIEW v_stok_batch AS
+SELECT b.id_batch, m.id AS medicine_id, m.name AS nama_obat, m.category AS kategori,
+       b.no_batch, b.tanggal_kedaluwarsa, b.stok_awal, b.stok_saat_ini,
+       dp.harga_beli, 20 AS stok_minimum
+FROM batch_obat b
+JOIN detail_pembelian dp ON dp.id_detail_pembelian = b.id_detail_pembelian
+JOIN medicines m ON m.id = dp.medicine_id;
+
+-- ===== STORED PROCEDURE =====
+CREATE PROCEDURE sp_pemusnahan_obat(
+    p_id_pemusnahan CHAR(4),
+    p_id_batch CHAR(4),
+    p_jumlah INT,
+    p_keterangan VARCHAR(100)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO pemusnahan_obat (id_pemusnahan, id_batch, tanggal_pemusnahan, jumlah, keterangan)
+    VALUES (p_id_pemusnahan, p_id_batch, CURRENT_DATE, p_jumlah, p_keterangan);
+
+    UPDATE batch_obat
+    SET stok_saat_ini = stok_saat_ini - p_jumlah
+    WHERE id_batch = p_id_batch;
+END;
+$$;
+
+CREATE PROCEDURE sp_penyesuaian_stok(
+    p_id_penyesuaian CHAR(4),
+    p_id_batch CHAR(4),
+    p_jumlah INT,
+    p_alasan VARCHAR(10),
+    p_keterangan VARCHAR(100)
+)
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO penyesuaian_stok (id_penyesuaian, id_batch, tanggal, jumlah, alasan, keterangan)
+    VALUES (p_id_penyesuaian, p_id_batch, CURRENT_DATE, p_jumlah, p_alasan, p_keterangan);
+
+    UPDATE batch_obat
+    SET stok_saat_ini = stok_saat_ini - p_jumlah
+    WHERE id_batch = p_id_batch;
+END;
+$$;
+
+-- ===== DATA UJI =====
+-- kategori_obat
+INSERT INTO kategori_obat (id_kategori, nama_kategori, keterangan) VALUES ('K001', 'Analgesik', 'Pereda nyeri dan penurun demam');
+INSERT INTO kategori_obat (id_kategori, nama_kategori, keterangan) VALUES ('K002', 'Antibiotik', 'Obat infeksi bakteri (resep dokter)');
+INSERT INTO kategori_obat (id_kategori, nama_kategori, keterangan) VALUES ('K003', 'Vitamin', 'Penunjang daya tahan tubuh');
+INSERT INTO kategori_obat (id_kategori, nama_kategori, keterangan) VALUES ('K004', 'Antiseptik', 'Obat luar pencegah infeksi luka');
+INSERT INTO kategori_obat (id_kategori, nama_kategori, keterangan) VALUES ('K005', 'Obat Batuk', 'Obat batuk dan pilek');
+
+-- pemasok
+INSERT INTO pemasok (id_pemasok, nama_pemasok, no_telepon, alamat) VALUES ('S001', 'PT Kimia Farma Trading', '0341401122', 'Malang');
+INSERT INTO pemasok (id_pemasok, nama_pemasok, no_telepon, alamat) VALUES ('S002', 'PT Bina San Prima', '0341489900', 'Malang');
+
+-- pembelian
+INSERT INTO pembelian (id_pembelian, id_pemasok, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P001', 'S001', 'F-2608-001', '2026-08-15', 494000);
+INSERT INTO pembelian (id_pembelian, id_pemasok, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P002', 'S002', 'F-2610-002', '2026-10-01', 835000);
+INSERT INTO pembelian (id_pembelian, id_pemasok, no_faktur, tanggal_pembelian, total_pembelian) VALUES ('P003', 'S001', 'F-2611-003', '2026-11-02', 246000);
+
+-- detail_pembelian
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0001', 'P002', 1, 150, 3200);
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0002', 'P003', 2, 30, 8200);
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0003', 'P001', 3, 80, 3800);
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0004', 'P002', 4, 15, 7000);
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0005', 'P001', 5, 20, 9500);
+INSERT INTO detail_pembelian (id_detail_pembelian, id_pembelian, medicine_id, jumlah, harga_beli) VALUES ('D0006', 'P002', 6, 50, 5000);
+
+-- batch_obat
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B001', 'D0001', 'PCM2601', '2027-08-31', 150, 120);
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B002', 'D0002', 'AMX2601', '2026-12-15', 30, 18);
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B003', 'D0003', 'VTC2601', '2027-06-22', 80, 68);
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B004', 'D0004', 'BTD2601', '2026-10-18', 15, 7);
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B005', 'D0005', 'OBH2601', '2026-09-30', 20, 0);
+INSERT INTO batch_obat (id_batch, id_detail_pembelian, no_batch, tanggal_kedaluwarsa, stok_awal, stok_saat_ini) VALUES ('B006', 'D0006', 'ASP2601', '2027-03-12', 50, 42);
+
+-- customer_orders
+INSERT INTO customer_orders (order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, subtotal, shipping_fee, total_amount, payment_status, delivery_status, tracking_number, payment_token_hash, paid_at, created_at)
+VALUES ('ORD-001', 'Siti Aminah', '081300000001', 'Malang', 'GoSend', 'QRIS', 400000, 15000, 415000, 'paid', 'Selesai', 'GS-1001', 'token_ord_001', '2026-10-15 10:15:00+07', '2026-10-15 10:00:00+07');
+
+INSERT INTO customer_orders (order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, subtotal, shipping_fee, total_amount, payment_status, delivery_status, tracking_number, payment_token_hash, paid_at, created_at)
+VALUES ('ORD-002', 'Agus Prasetyo', '081300000002', 'Malang', 'GrabExpress', 'E-Wallet', 306000, 18000, 324000, 'paid', 'Selesai', 'GR-1002', 'token_ord_002', '2026-10-22 14:20:00+07', '2026-10-22 14:05:00+07');
+
+INSERT INTO customer_orders (order_code, customer_name, customer_phone, delivery_address, shipping_method, payment_method, subtotal, shipping_fee, total_amount, payment_status, delivery_status, tracking_number, payment_token_hash, paid_at, created_at)
+VALUES ('ORD-003', 'Nur Hidayah', '081300000003', 'Batu', 'JNE', 'Bank Transfer', 246000, 12000, 258000, 'paid', 'Dikirim', 'JNE-1003', 'token_ord_003', '2026-11-01 09:30:00+07', '2026-11-01 09:10:00+07');
+
+-- customer_order_items
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-001'), 1, 'Paracetamol 500mg', 'Analgesik', 20, 8500, 3200, '2027-08-31', 170000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-001'), 2, 'Amoxicillin 500mg', 'Antibiotik', 10, 23000, 8200, '2026-12-15', 230000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-002'), 2, 'Amoxicillin 500mg', 'Antibiotik', 2, 23000, 8200, '2026-12-15', 46000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-002'), 3, 'Vitamin C 1000mg', 'Vitamin', 10, 16000, 3800, '2027-06-22', 160000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-002'), 4, 'Betadine', 'Antiseptik', 8, 12500, 7000, '2026-10-18', 100000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-003'), 1, 'Paracetamol 500mg', 'Analgesik', 8, 8500, 3200, '2027-08-31', 68000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-003'), 5, 'OBH Combi', 'Obat Batuk', 5, 18000, 9500, '2026-09-30', 90000);
+
+INSERT INTO customer_order_items (order_id, medicine_id, medicine_name, medicine_category, quantity, unit_price, unit_cost, expiry_date, line_total)
+VALUES ((SELECT id FROM customer_orders WHERE order_code = 'ORD-003'), 6, 'Aspirin 80mg', 'Analgesik', 8, 11000, 5000, '2027-03-12', 88000);
+
+-- penyesuaian_stok
+INSERT INTO penyesuaian_stok (id_penyesuaian, id_batch, tanggal, jumlah, alasan, keterangan) VALUES ('Y001', 'B001', '2026-10-25', 2, 'rusak', 'Kemasan penyok saat penataan rak');
+INSERT INTO penyesuaian_stok (id_penyesuaian, id_batch, tanggal, jumlah, alasan, keterangan) VALUES ('Y002', 'B003', '2026-10-30', 2, 'hilang', 'Selisih saat stok opname');
+
+-- pemusnahan_obat
+INSERT INTO pemusnahan_obat (id_pemusnahan, id_batch, tanggal_pemusnahan, jumlah, keterangan) VALUES ('M001', 'B005', '2026-10-05', 15, 'Melewati tanggal kedaluwarsa');
+
+-- ===== QUERY LAPORAN =====
+-- 1. Batch yang akan kedaluwarsa dalam 90 hari
+SELECT id_batch, nama_obat, no_batch, tanggal_kedaluwarsa, stok_saat_ini
+FROM v_stok_batch
+WHERE stok_saat_ini > 0
+  AND tanggal_kedaluwarsa >= '2026-11-02'
+  AND tanggal_kedaluwarsa <= DATE '2026-11-02' + INTERVAL '90 days'
+ORDER BY tanggal_kedaluwarsa;
+
+-- 2. Batch yang sudah kedaluwarsa tetapi masih tercatat memiliki stok
+SELECT id_batch, nama_obat, no_batch, tanggal_kedaluwarsa, stok_saat_ini,
+       stok_saat_ini * harga_beli AS nilai_kerugian
+FROM v_stok_batch
+WHERE stok_saat_ini > 0
+  AND tanggal_kedaluwarsa < '2026-11-02';
+
+-- 3. Obat dengan stok di bawah batas minimum
+SELECT m.id AS medicine_id, m.name AS nama_obat, 20 AS stok_minimum,
+       COALESCE(SUM(v.stok_saat_ini), 0) AS stok_layak_jual
+FROM medicines m
+LEFT JOIN v_stok_batch v
+       ON v.medicine_id = m.id
+      AND v.tanggal_kedaluwarsa >= '2026-11-02'
+GROUP BY m.id, m.name
+HAVING COALESCE(SUM(v.stok_saat_ini), 0) < 20;
+
+-- 4. Urutan batch yang harus dijual lebih dulu (FEFO)
+SELECT nama_obat, id_batch, no_batch, tanggal_kedaluwarsa, stok_saat_ini
+FROM v_stok_batch
+WHERE stok_saat_ini > 0
+  AND tanggal_kedaluwarsa >= '2026-11-02'
+ORDER BY medicine_id, tanggal_kedaluwarsa;
+
+-- 5. Obat terlaris berdasarkan jumlah terjual
+SELECT oi.medicine_name AS nama_obat, SUM(oi.quantity) AS total_terjual,
+       SUM(oi.line_total) AS total_pendapatan
+FROM customer_order_items oi
+JOIN customer_orders o ON o.id = oi.order_id
+WHERE o.payment_status = 'paid'
+GROUP BY oi.medicine_id, oi.medicine_name
+ORDER BY total_terjual DESC;
+
+-- 6. Laporan kerugian akibat obat kedaluwarsa dan dimusnahkan
+SELECT m.id_pemusnahan, v.nama_obat, v.no_batch, m.tanggal_pemusnahan, m.jumlah,
+       m.jumlah * v.harga_beli AS nilai_kerugian
+FROM pemusnahan_obat m
+JOIN v_stok_batch v ON v.id_batch = m.id_batch
+ORDER BY m.tanggal_pemusnahan;
+
+-- 7. Pemeriksaan konsistensi stok per batch
+SELECT b.id_batch, b.stok_awal,
+       COALESCE(j.qty, 0) AS terjual,
+       COALESCE(a.qty, 0) AS disesuaikan,
+       COALESCE(m.qty, 0) AS dimusnahkan,
+       b.stok_saat_ini,
+       b.stok_awal - COALESCE(j.qty, 0) - COALESCE(a.qty, 0)
+                   - COALESCE(m.qty, 0) - b.stok_saat_ini AS selisih
+FROM batch_obat b
+JOIN detail_pembelian dp ON dp.id_detail_pembelian = b.id_detail_pembelian
+LEFT JOIN (SELECT oi.medicine_id, SUM(oi.quantity) AS qty
+           FROM customer_order_items oi
+           JOIN customer_orders o ON o.id = oi.order_id
+           WHERE o.payment_status <> 'cancelled'
+           GROUP BY oi.medicine_id) j ON j.medicine_id = dp.medicine_id
+LEFT JOIN (SELECT id_batch, SUM(jumlah) AS qty
+           FROM penyesuaian_stok GROUP BY id_batch) a ON a.id_batch = b.id_batch
+LEFT JOIN (SELECT id_batch, SUM(jumlah) AS qty
+           FROM pemusnahan_obat GROUP BY id_batch) m ON m.id_batch = b.id_batch
+ORDER BY b.id_batch;
+
+-- 8. Rekap penjualan bulanan
+SELECT TO_CHAR(created_at, 'YYYY-MM') AS periode,
+       COUNT(*) AS jumlah_transaksi,
+       SUM(total_amount) AS total_penjualan,
+       ROUND(AVG(total_amount), 0) AS rata_rata_transaksi
+FROM customer_orders
+WHERE payment_status = 'paid'
+GROUP BY TO_CHAR(created_at, 'YYYY-MM')
+ORDER BY periode DESC;
+
+-- 9. Rekap omzet, HPP, laba, margin, dan unit per bulan
+SELECT TO_CHAR(o.created_at, 'YYYY-MM') AS periode,
+       COUNT(DISTINCT o.id) AS jumlah_transaksi,
+       SUM(oi.line_total) AS total_pendapatan,
+       SUM(oi.quantity * oi.unit_cost) AS modal_hpp,
+       SUM(oi.line_total - (oi.quantity * oi.unit_cost)) AS laba_kotor,
+       ROUND(
+           100 * SUM(oi.line_total - (oi.quantity * oi.unit_cost))
+               / NULLIF(SUM(oi.line_total), 0),
+           2
+       ) AS margin_kotor_persen,
+       SUM(oi.quantity) AS unit_terjual
+FROM customer_orders o
+JOIN customer_order_items oi ON oi.order_id = o.id
+WHERE o.payment_status = 'paid'
+  AND o.created_at::DATE BETWEEN '2026-01-01' AND '2026-12-31'
+GROUP BY TO_CHAR(o.created_at, 'YYYY-MM')
+ORDER BY periode DESC;
